@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (.NET 9)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Compilar
+        run: dotnet build ShoppingCartApiSolution.sln --configuration Release
+
+      - name: Pruebas
+        run: dotnet test ShoppingCartApiSolution.sln --configuration Release --no-build --verbosity normal
+
+  frontend:
+    name: Frontend (Angular 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Frontend/ShoppingCartUI
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Pruebas
+        run: npx ng test --watch=false --browsers=ChromeHeadless
+
+      - name: Compilar (producción)
+        run: npx ng build

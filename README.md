@@ -58,7 +58,7 @@ Application bundle generation complete
 
 ```
 Carrito de compras/
-├── Backend/ShoppingCartApi/          # API REST (ASP.NET Core 9)
+├── ShoppingCartApi/                  # API REST (ASP.NET Core 9)
 ├── Frontend/ShoppingCartUI/          # UI (Angular 20)
 ├── Test/                             # Pruebas unitarias
 └── README.md                         # Este archivo

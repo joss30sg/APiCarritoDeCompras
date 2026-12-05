@@ -322,6 +322,11 @@ OBTENER TOKEN:
                     context.Response.ContentType = "text/html";
                     await context.Response.SendFileAsync(Path.Combine(env.WebRootPath, "app", "index.html"));
                 }
+                else
+                {
+                    // Rutas de API o Swagger inexistentes: 404 en lugar de 200 vacío
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                }
             });
         });
     }

@@ -156,9 +156,10 @@ namespace ShoppingCartApi.Tests
             Assert.NotNull(result.RefreshToken);
             Assert.Equal(username, result.User?.Username);
             
+            // El login guarda al usuario dos veces: reinicio de intentos fallidos y refresh token
             _mockUserRepository.Verify(
                 x => x.UpdateUserAsync(It.Is<User>(u => u.FailedLoginAttempts == 0)),
-                Times.Once
+                Times.Exactly(2)
             );
         }
 

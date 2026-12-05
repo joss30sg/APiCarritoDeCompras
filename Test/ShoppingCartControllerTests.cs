@@ -3,11 +3,13 @@ using Moq;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 using ShoppingCartApi.Presentation.Controllers;
+using ShoppingCartApi.Presentation.Models;
 using ShoppingCartApi.Application.UseCases.AddProductToCart;
 using ShoppingCartApi.Application.UseCases.UpdateProductQuantity;
 using ShoppingCartApi.Application.UseCases.RemoveProductFromCart;
 using ShoppingCartApi.Application.UseCases.GetShoppingCart;
 using ShoppingCartApi.Domain.Entities;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
@@ -28,151 +30,150 @@ namespace ShoppingCartApi.Tests
             _mockMediator = new Mock<IMediator>();
             _controller = new ShoppingCartController(_mockMediator.Object);
 
-            // Configurar un usuario autenticado
+            // Usuario autenticado (con NameIdentifier válido)
             _authenticatedUser = new ClaimsPrincipal(new ClaimsIdentity(new Claim[]
             {
                 new Claim(ClaimTypes.NameIdentifier, "1")
             }, "mock"));
 
-            // Configurar un usuario no autenticado (sin NameIdentifier)
+            // Usuario sin NameIdentifier
             _unauthenticatedUser = new ClaimsPrincipal(new ClaimsIdentity(new Claim[]
             {
                 new Claim("some_other_claim", "value")
             }, "mock"));
 
-            // Por defecto, usar el usuario autenticado para las pruebas
             _controller.ControllerContext = new ControllerContext()
             {
                 HttpContext = new DefaultHttpContext() { User = _authenticatedUser }
             };
         }
 
-        [Fact]
-        public async Task AddProductToCart_ReturnsOk_WhenCommandIsValid()
+        private static ApiResponse ErrorBody(IActionResult result, int expectedStatus)
         {
-            // Arrange
-            var command = new AddProductToCartCommand { CartId = 1, ProductId = 101, Quantity = 1 };
-            _mockMediator.Setup(m => m.Send(command, default))
-                .Returns(Task.FromResult(Unit.Value));
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(expectedStatus);
+            return objectResult.Value.Should().BeOfType<ApiResponse>().Subject;
+        }
 
-            // Act
+        [Fact]
+        public async Task AddProductToCart_Returns201_WhenCommandIsValid()
+        {
+            var command = new AddProductToCartCommand { CartId = 1, ProductId = 101, Quantity = 1 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
+
             var result = await _controller.AddProductToCart(command);
 
-            // Assert
-            result.Should().BeOfType<OkResult>();
-            _mockMediator.Verify(m => m.Send(command, default), Times.Once);
+            var objectResult = result.Should().BeOfType<ObjectResult>().Subject;
+            objectResult.StatusCode.Should().Be(StatusCodes.Status201Created);
+            objectResult.Value.Should().BeOfType<ApiResponse>().Which.Success.Should().BeTrue();
+            _mockMediator.Verify(m => m.Send(command, It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public async Task AddProductToCart_ReturnsBadRequest_WhenMediatorThrowsException()
+        public async Task AddProductToCart_Returns500_WhenMediatorThrowsException()
         {
-            // Arrange
             var command = new AddProductToCartCommand { CartId = 1, ProductId = 101, Quantity = 1 };
-            _mockMediator.Setup(m => m.Send(command, default))
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new Exception("Validation failed"));
 
-            // Act
-            Func<Task> action = async () => await _controller.AddProductToCart(command);
+            var result = await _controller.AddProductToCart(command);
 
-            // Assert
-            await action.Should().ThrowAsync<Exception>().WithMessage("Validation failed");
-            _mockMediator.Verify(m => m.Send(command, default), Times.Once);
+            var body = ErrorBody(result, StatusCodes.Status500InternalServerError);
+            body.Success.Should().BeFalse();
+            body.Errors.Should().Contain("Validation failed");
         }
 
         [Fact]
-        public async Task UpdateProductQuantity_ReturnsOk_WhenCommandIsValid()
+        public async Task AddProductToCart_Returns401_WhenUserIdIsInvalid()
         {
-            // Arrange
-            var command = new UpdateProductQuantityCommand { CartId = 1, ProductId = 101, Quantity = 5 };
-            _mockMediator.Setup(m => m.Send(command, default))
-                .Returns(Task.FromResult(Unit.Value));
+            _controller.ControllerContext.HttpContext.User = _unauthenticatedUser;
+            var command = new AddProductToCartCommand { CartId = 1, ProductId = 101, Quantity = 1 };
 
-            // Act
-            var result = await _controller.UpdateProductQuantity(command);
+            var result = await _controller.AddProductToCart(command);
 
-            // Assert
-            result.Should().BeOfType<OkResult>();
-            _mockMediator.Verify(m => m.Send(command, default), Times.Once);
+            ErrorBody(result, StatusCodes.Status401Unauthorized).Success.Should().BeFalse();
+            _mockMediator.Verify(m => m.Send(It.IsAny<AddProductToCartCommand>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
-        public async Task UpdateProductQuantity_ReturnsBadRequest_WhenMediatorThrowsException()
+        public async Task UpdateProductQuantity_Returns204_AndUsesProductIdFromRoute()
         {
-            // Arrange
-            var command = new UpdateProductQuantityCommand { CartId = 1, ProductId = 101, Quantity = 5 };
-            _mockMediator.Setup(m => m.Send(command, default))
+            var command = new UpdateProductQuantityCommand { CartId = 1, Quantity = 5 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Unit.Value);
+
+            var result = await _controller.UpdateProductQuantity(101, command);
+
+            result.Should().BeOfType<NoContentResult>();
+            command.ProductId.Should().Be(101);
+            _mockMediator.Verify(m => m.Send(command, It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateProductQuantity_Returns500_WhenMediatorThrowsException()
+        {
+            var command = new UpdateProductQuantityCommand { CartId = 1, Quantity = 5 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new Exception("Cart not found"));
 
-            // Act
-            Func<Task> action = async () => await _controller.UpdateProductQuantity(command);
+            var result = await _controller.UpdateProductQuantity(101, command);
 
-            // Assert
-            await action.Should().ThrowAsync<Exception>().WithMessage("Cart not found");
-            _mockMediator.Verify(m => m.Send(command, default), Times.Once);
+            ErrorBody(result, StatusCodes.Status500InternalServerError).Errors.Should().Contain("Cart not found");
         }
 
         [Fact]
-        public async Task RemoveProductFromCart_ReturnsOk_WhenProductIsRemoved()
+        public async Task RemoveProductFromCart_Returns204_WhenProductIsRemoved()
         {
-            // Arrange
             var productId = 1;
-            _mockMediator.Setup(m => m.Send(It.IsAny<RemoveProductFromCartCommand>(), default))
-                .Returns(Task.FromResult(Unit.Value));
+            _mockMediator.Setup(m => m.Send(It.IsAny<RemoveProductFromCartCommand>(), It.IsAny<CancellationToken>()))
+                .Returns(Task.CompletedTask);
 
-            // Act
             var result = await _controller.RemoveProductFromCart(productId);
 
-            // Assert
-            result.Should().BeOfType<OkResult>();
-            _mockMediator.Verify(m => m.Send(It.Is<RemoveProductFromCartCommand>(c => c.UserId == 1 && c.ProductId == productId), default), Times.Once);
+            result.Should().BeOfType<NoContentResult>();
+            _mockMediator.Verify(m => m.Send(
+                It.Is<RemoveProductFromCartCommand>(c => c.UserId == 1 && c.ProductId == productId),
+                It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public async Task RemoveProductFromCart_ReturnsUnauthorized_WhenUserIdIsInvalid()
+        public async Task RemoveProductFromCart_Returns401_WhenUserIdIsInvalid()
         {
-            // Arrange
             _controller.ControllerContext.HttpContext.User = _unauthenticatedUser;
-            var productId = 1;
 
-            // Act
-            var result = await _controller.RemoveProductFromCart(productId);
+            var result = await _controller.RemoveProductFromCart(1);
 
-            // Assert
-            result.Should().BeOfType<UnauthorizedObjectResult>()
-                .Which.Value.Should().Be("User ID not found or invalid.");
-            _mockMediator.Verify(m => m.Send(It.IsAny<RemoveProductFromCartCommand>(), default), Times.Never);
+            ErrorBody(result, StatusCodes.Status401Unauthorized).Success.Should().BeFalse();
+            _mockMediator.Verify(m => m.Send(It.IsAny<RemoveProductFromCartCommand>(), It.IsAny<CancellationToken>()), Times.Never);
         }
 
         [Fact]
-        public async Task GetShoppingCart_ReturnsShoppingCart_WhenCartExists()
+        public async Task GetShoppingCart_ReturnsCartWrappedInApiResponse_WhenCartExists()
         {
-            // Arrange
             var expectedCart = new ShoppingCart { Id = 1, UserId = 1 };
-            _mockMediator.Setup(m => m.Send(It.IsAny<GetShoppingCartQuery>(), default))
+            _mockMediator.Setup(m => m.Send(It.IsAny<GetShoppingCartQuery>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync(expectedCart);
 
-            // Act
             var result = await _controller.GetShoppingCart();
 
-            // Assert
-            result.Result.Should().BeOfType<OkObjectResult>()
-                .Which.Value.Should().Be(expectedCart);
-            _mockMediator.Verify(m => m.Send(It.Is<GetShoppingCartQuery>(q => q.UserId == 1), default), Times.Once);
+            var body = result.Should().BeOfType<OkObjectResult>()
+                .Which.Value.Should().BeOfType<ApiResponse<object>>().Subject;
+            body.Success.Should().BeTrue();
+            body.Data.Should().Be(expectedCart);
+            _mockMediator.Verify(m => m.Send(It.Is<GetShoppingCartQuery>(q => q.UserId == 1), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]
-        public async Task GetShoppingCart_ReturnsUnauthorized_WhenUserIdIsInvalid()
+        public async Task GetShoppingCart_Returns401_WhenUserIdIsInvalid()
         {
-            // Arrange
             _controller.ControllerContext.HttpContext.User = _unauthenticatedUser;
 
-            // Act
             var result = await _controller.GetShoppingCart();
 
-            // Assert
-            result.Result.Should().BeOfType<UnauthorizedObjectResult>()
-                .Which.Value.Should().Be("User ID not found or invalid.");
-            _mockMediator.Verify(m => m.Send(It.IsAny<GetShoppingCartQuery>(), default), Times.Never);
+            ErrorBody(result, StatusCodes.Status401Unauthorized).Message
+                .Should().Be("User authentication failed or invalid token");
+            _mockMediator.Verify(m => m.Send(It.IsAny<GetShoppingCartQuery>(), It.IsAny<CancellationToken>()), Times.Never);
         }
     }
 }

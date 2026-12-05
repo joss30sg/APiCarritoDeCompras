@@ -59,43 +59,15 @@ namespace ShoppingCartApi.Tests
         [Fact]
         public async Task JwtAuthentication_IsConfiguredCorrectly()
         {
-            // Arrange
-            var client = _factory.WithWebHostBuilder(builder =>
-            {
-                builder.ConfigureTestServices(services =>
-                {
-                    // Remove existing authentication services to avoid "Scheme already exists" error
-                    services.RemoveAll<IAuthenticationService>();
-                    services.RemoveAll<IAuthenticationHandlerProvider>();
-                    services.RemoveAll<IAuthenticationSchemeProvider>();
-                    services.RemoveAll<IPostConfigureOptions<AuthenticationOptions>>();
-                    services.RemoveAll<IConfigureOptions<AuthenticationOptions>>();
+            // Arrange: la app con su configuración JWT real
+            var client = _factory.CreateClient();
 
-                    // Override JWT configuration for testing
-                    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-                        .AddJwtBearer(options =>
-                        {
-                            options.TokenValidationParameters = new TokenValidationParameters
-                            {
-                                ValidateIssuer = true,
-                                ValidateAudience = true,
-                                ValidateLifetime = true,
-                                ValidateIssuerSigningKey = true,
-                                ValidIssuer = "test-issuer",
-                                ValidAudience = "test-audience",
-                                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes("supersecretkeyforjwttesting"))
-                            };
-                        });
-                });
-            }).CreateClient();
+            // Act: acceder a un endpoint protegido sin token
+            var response = await client.GetAsync("/api/v1/shopping-cart");
 
-            // Act: Try to access a protected endpoint without a token
-            var response = await client.GetAsync("/weatherforecast");
-
-            // Assert
+            // Assert: el esquema JWT rechaza la petición
             response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
-            // Leer el contenido como string para evitar el error de PipeWriter
-            (await response.Content.ReadAsStringAsync()).Should().NotBeNullOrEmpty();
+            (await response.Content.ReadAsStringAsync()).Should().Contain("Token no proporcionado o inválido");
         }
     }
 

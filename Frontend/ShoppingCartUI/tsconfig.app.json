@@ -2,15 +2,15 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "outDir": "./out-tsc/app",
+    "rootDir": "./src",
     "types": [],
-    "baseUrl": "./src",
     "paths": {
-      "@app/*": ["app/*"],
-      "@domain/*": ["app/domain/*"],
-      "@application/*": ["app/application/*"],
-      "@infrastructure/*": ["app/infrastructure/*"],
-      "@presentation/*": ["app/presentation/*"],
-      "@shared/*": ["app/shared/*"]
+      "@app/*": ["./src/app/*"],
+      "@domain/*": ["./src/app/domain/*"],
+      "@application/*": ["./src/app/application/*"],
+      "@infrastructure/*": ["./src/app/infrastructure/*"],
+      "@presentation/*": ["./src/app/presentation/*"],
+      "@shared/*": ["./src/app/shared/*"]
     }
   },
   "include": [
