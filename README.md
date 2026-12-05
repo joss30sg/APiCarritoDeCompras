@@ -1,6 +1,6 @@
 # 🛒 Carrito de Compras - Shopping Cart
 
-Aplicación full-stack de carrito de compras desarrollada con **ASP.NET Core 9** (Backend) y **Angular 20** o **React 18+** (Frontend).
+Aplicación full-stack de carrito de compras desarrollada con **ASP.NET Core 9** (Backend) y **Angular 21** o **React 18+** (Frontend).
 
 > 👨‍💼 **Este es uno de mis proyectos destacados.** [Ver mi portafolio completo →](./PORTFOLIO.md)
 
@@ -45,12 +45,26 @@ Application bundle generation complete
 
 ## 👤 CREDENCIALES DE PRUEBA
 
-> ⚠️ **Usa EXACTAMENTE estas credenciales:**
+El repositorio **no guarda contraseñas ni claves**. Al arrancar, la API crea los usuarios `admin` y `testuser`:
+
+- Si defines `Seed:AdminPassword` y `Seed:TestUserPassword`, usa esas contraseñas.
+- Si no, genera contraseñas aleatorias y las muestra **una vez** en la consola de la API.
+
+Para fijar tus propios valores en desarrollo, usa *user-secrets* (se guardan fuera del repositorio):
+
+```bash
+cd ShoppingCartApi
+dotnet user-secrets set "Seed:TestUserPassword" "<tu-contraseña>"
+dotnet user-secrets set "Seed:AdminPassword" "<tu-contraseña-admin>"
+dotnet user-secrets set "Jwt:Key" "<clave-de-al-menos-32-caracteres>"
+```
+
+Si no defines `Jwt:Key`, se genera una clave temporal en cada arranque (los tokens dejan de valer al reiniciar). También puedes registrarte con un usuario nuevo desde la pantalla de registro.
 
 | Campo | Valor |
 |-------|-------|
 | **Usuario** | `testuser` |
-| **Contraseña** | `Password123!` |
+| **Contraseña** | La de `Seed:TestUserPassword` (o la generada en la consola) |
 
 ---
 
@@ -59,7 +73,7 @@ Application bundle generation complete
 ```
 Carrito de compras/
 ├── ShoppingCartApi/                  # API REST (ASP.NET Core 9)
-├── Frontend/ShoppingCartUI/          # UI (Angular 20)
+├── Frontend/ShoppingCartUI/          # UI (Angular 21)
 ├── Test/                             # Pruebas unitarias
 └── README.md                         # Este archivo
 ```
@@ -70,7 +84,7 @@ Carrito de compras/
 
 Este proyecto está disponible con dos opciones de frontend:
 
-### 1. **Angular 20** (Actual)
+### 1. **Angular 21** (Actual)
 - Framework completo y robusto
 - Excelente para aplicaciones empresariales grandes
 - TypeScript built-in
@@ -102,7 +116,7 @@ Este proyecto está disponible con dos opciones de frontend:
 ### 1️⃣ Login/Registro
 Abre http://localhost:4200 e iniciar sesión con:
 - **Usuario:** testuser
-- **Contraseña:** Password123!
+- **Contraseña:** la de `Seed:TestUserPassword` (o la generada en la consola de la API)
 
 ### 2️⃣ Ver Productos
 Verás 6 productos con fotos reales (Laptop, iPhone, AirPods, iPad, Apple Watch, Magic Keyboard)
@@ -174,7 +188,7 @@ npm start
 
 ### Tecnologías Utilizadas
 - **Backend:** ASP.NET Core 9, C#, JWT, Dapper
-- **Frontend:** Angular 20, TypeScript, RxJS
+- **Frontend:** Angular 21, TypeScript, RxJS
 - **Base de datos:** In-Memory (desarrollo), SQL Server compatible
 - **Testing:** xUnit, Moq, FluentAssertions
 

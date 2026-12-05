@@ -10,7 +10,7 @@ Bienvenido a mi portafolio profesional. Aquí encontrarás mis proyectos más re
 
 **Tecnologías:**
 - Backend: ASP.NET Core 9, C#, Dapper
-- Frontend: Angular 20, TypeScript, RxJS (también disponible con React)
+- Frontend: Angular 21, TypeScript, RxJS (también disponible con React)
 - Base de datos: In-Memory (desarrollo), SQL Server compatible
 - Testing: xUnit, Moq, FluentAssertions
 
@@ -76,7 +76,7 @@ Application bundle generation complete
 #### Paso 4: Probar con Credenciales de Demo
 ```
 Usuario:     testuser
-Contraseña:  Password123!
+Contraseña:  la de Seed:TestUserPassword (o la generada en el log del backend)
 ```
 
 #### Funcionalidades a Probar

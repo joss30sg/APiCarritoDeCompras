@@ -1,6 +1,9 @@
 using ShoppingCartApi.Domain.Entities;
 using ShoppingCartApi.Domain.Interfaces;
 using System.Collections.Generic;
+using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using System.Linq;
 using System.Threading.Tasks;
 
@@ -11,14 +14,18 @@ namespace ShoppingCartApi.Infrastructure.Repositories
         private readonly Dictionary<int, User> _users = new Dictionary<int, User>();
         private int _nextId = 1;
 
-        public InMemoryUserRepository()
+        public InMemoryUserRepository(IConfiguration? configuration = null, ILogger<InMemoryUserRepository>? logger = null)
         {
-            // Seed some initial users for testing
+            // Usuarios iniciales. Las contraseñas vienen de configuración (Seed__AdminPassword, Seed__TestUserPassword);
+            // si no se definen, se generan aleatorias y se muestran una vez en el log.
+            var adminPassword = ResolvePassword(configuration?["Seed:AdminPassword"], "admin", "Seed__AdminPassword", logger);
+            var testPassword = ResolvePassword(configuration?["Seed:TestUserPassword"], "testuser", "Seed__TestUserPassword", logger);
+
             var adminUser = new User
             {
                 Id = _nextId++,
                 Username = "admin",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("***REMOVED***")
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(adminPassword)
             };
             _users.Add(adminUser.Id, adminUser);
 
@@ -27,9 +34,22 @@ namespace ShoppingCartApi.Infrastructure.Repositories
             {
                 Id = _nextId++,
                 Username = "testuser",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Password123!")
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(testPassword)
             };
             _users.Add(testUser.Id, testUser);
+        }
+
+        private static string ResolvePassword(string? configured, string username, string settingName, ILogger? logger)
+        {
+            if (!string.IsNullOrWhiteSpace(configured))
+                return configured;
+
+            var generated = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+            if (logger != null)
+                logger.LogWarning("{Setting} no está definido. Contraseña generada para '{User}': {Password}", settingName, username, generated);
+            else
+                Console.WriteLine($"{settingName} no está definido. Contraseña generada para '{username}': {generated}");
+            return generated;
         }
 
         public async Task<User?> GetByUsernameAsync(string username)

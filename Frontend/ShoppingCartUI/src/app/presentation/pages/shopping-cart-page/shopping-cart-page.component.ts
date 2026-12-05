@@ -1,5 +1,5 @@
 import { Component } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ShoppingCartComponent } from '../../components/shopping-cart/shopping-cart.component';
 
 /**
@@ -9,7 +9,7 @@ import { ShoppingCartComponent } from '../../components/shopping-cart/shopping-c
 @Component({
   selector: 'app-shopping-cart-page',
   standalone: true,
-  imports: [CommonModule, ShoppingCartComponent],
+  imports: [ShoppingCartComponent],
   templateUrl: './shopping-cart-page.component.html',
   styleUrls: ['./shopping-cart-page.component.scss']
 })

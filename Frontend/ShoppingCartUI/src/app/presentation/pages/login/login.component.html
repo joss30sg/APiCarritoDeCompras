@@ -29,66 +29,78 @@
                 class="form-control"
                 placeholder="Ingresa tu usuario"
                 [class.is-invalid]="submitted && f['username'].errors"
-              />
+                />
+              </div>
+              @if (submitted && f['username'].errors) {
+                <div class="invalid-feedback">
+                  @if (f['username'].errors['required']) {
+                    <span>El usuario es requerido</span>
+                  }
+                  @if (f['username'].errors['minlength']) {
+                    <span>El usuario debe tener al menos 3 caracteres</span>
+                  }
+                </div>
+              }
             </div>
-            <div class="invalid-feedback" *ngIf="submitted && f['username'].errors">
-              <span *ngIf="f['username'].errors['required']">El usuario es requerido</span>
-              <span *ngIf="f['username'].errors['minlength']">El usuario debe tener al menos 3 caracteres</span>
-            </div>
-          </div>
 
-          <!-- Password Field -->
-          <div class="form-group">
-            <label for="password" class="form-label">
-              <span class="label-text">Contraseña</span>
-            </label>
-            <div class="input-wrapper">
-              <span class="input-icon">🔒</span>
-              <input
-                [type]="showPassword ? 'text' : 'password'"
-                id="password"
-                formControlName="password"
-                class="form-control"
-                placeholder="Ingresa tu contraseña"
-                [class.is-invalid]="submitted && f['password'].errors"
-              />
+            <!-- Password Field -->
+            <div class="form-group">
+              <label for="password" class="form-label">
+                <span class="label-text">Contraseña</span>
+              </label>
+              <div class="input-wrapper">
+                <span class="input-icon">🔒</span>
+                <input
+                  [type]="showPassword ? 'text' : 'password'"
+                  id="password"
+                  formControlName="password"
+                  class="form-control"
+                  placeholder="Ingresa tu contraseña"
+                  [class.is-invalid]="submitted && f['password'].errors"
+                  />
+                  <button
+                    type="button"
+                    class="toggle-password"
+                    (click)="togglePasswordVisibility()"
+                    [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+                    >
+                    {{ showPassword ? '👁️' : '👁️‍🗨️' }}
+                  </button>
+                </div>
+                @if (submitted && f['password'].errors) {
+                  <div class="invalid-feedback">
+                    @if (f['password'].errors['required']) {
+                      <span>La contraseña es requerida</span>
+                    }
+                    @if (f['password'].errors['minlength']) {
+                      <span>La contraseña debe tener al menos 6 caracteres</span>
+                    }
+                  </div>
+                }
+              </div>
+
+              <!-- Submit Button -->
               <button
-                type="button"
-                class="toggle-password"
-                (click)="togglePasswordVisibility()"
-                [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
-              >
-                {{ showPassword ? '👁️' : '👁️‍🗨️' }}
+                type="submit"
+                class="btn-primary btn-full"
+                [disabled]="loading"
+                >
+                <span class="btn-icon">🔓</span>
+                {{ loading ? '⏳ Iniciando sesión...' : 'Iniciar Sesión' }}
               </button>
-            </div>
-            <div class="invalid-feedback" *ngIf="submitted && f['password'].errors">
-              <span *ngIf="f['password'].errors['required']">La contraseña es requerida</span>
-              <span *ngIf="f['password'].errors['minlength']">La contraseña debe tener al menos 6 caracteres</span>
+            </form>
+
+            <!-- Register Section -->
+            <div class="register-section">
+              <p class="register-text">¿No tienes cuenta?</p>
+              <a (click)="goToRegister()" class="register-link">Crear una nueva cuenta</a>
             </div>
           </div>
 
-          <!-- Submit Button -->
-          <button
-            type="submit"
-            class="btn-primary btn-full"
-            [disabled]="loading"
-          >
-            <span class="btn-icon">🔓</span>
-            {{ loading ? '⏳ Iniciando sesión...' : 'Iniciar Sesión' }}
-          </button>
-        </form>
-
-        <!-- Register Section -->
-        <div class="register-section">
-          <p class="register-text">¿No tienes cuenta?</p>
-          <a (click)="goToRegister()" class="register-link">Crear una nueva cuenta</a>
+          <!-- Footer -->
+          <div class="login-footer">
+            <p class="footer-text">🔒 Tu información está segura y encriptada</p>
+          </div>
         </div>
       </div>
-
-      <!-- Footer -->
-      <div class="login-footer">
-        <p class="footer-text">🔒 Tu información está segura y encriptada</p>
-      </div>
     </div>
-  </div>
-</div>

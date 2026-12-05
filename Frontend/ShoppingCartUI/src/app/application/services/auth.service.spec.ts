@@ -75,7 +75,7 @@ describe('AuthService', () => {
 
       // Act & Assert
       service.login(credentials).subscribe(
-        () => fail('should have failed'),
+        () => expect.unreachable('should have failed'),
         (error) => {
           expect(error.status).toBe(401);
         }
@@ -124,7 +124,7 @@ describe('AuthService', () => {
 
       // Act & Assert
       service.register(newUser).subscribe(
-        () => fail('should have failed'),
+        () => expect.unreachable('should have failed'),
         (error) => {
           expect(error.status).toBe(400);
         }
@@ -176,8 +176,8 @@ describe('AuthService', () => {
       const futureExpiry = Math.floor(Date.now() / 1000) + 3600; // 1 hour from now
       const validToken = `header.${btoa(JSON.stringify({ exp: futureExpiry }))}.signature`;
       
-      spyOn(jwtTokenService, 'getToken').and.returnValue(validToken);
-      spyOn(jwtTokenService, 'isTokenExpired').and.returnValue(false);
+      vi.spyOn(jwtTokenService, 'getToken').mockReturnValue(validToken);
+      vi.spyOn(jwtTokenService, 'isTokenExpired').mockReturnValue(false);
 
       // Act
       const result = service.isAuthenticated();
@@ -188,7 +188,7 @@ describe('AuthService', () => {
 
     it('should return false if no token exists', () => {
       // Arrange
-      spyOn(jwtTokenService, 'getToken').and.returnValue(null);
+      vi.spyOn(jwtTokenService, 'getToken').mockReturnValue(null);
 
       // Act
       const result = service.isAuthenticated();
@@ -199,8 +199,8 @@ describe('AuthService', () => {
 
     it('should return false if token is expired', () => {
       // Arrange
-      spyOn(jwtTokenService, 'getToken').and.returnValue('expired-token');
-      spyOn(jwtTokenService, 'isTokenExpired').and.returnValue(true);
+      vi.spyOn(jwtTokenService, 'getToken').mockReturnValue('expired-token');
+      vi.spyOn(jwtTokenService, 'isTokenExpired').mockReturnValue(true);
 
       // Act
       const result = service.isAuthenticated();
@@ -213,7 +213,7 @@ describe('AuthService', () => {
   describe('isTokenExpired', () => {
     it('should return true if token is expired', () => {
       // Arrange
-      spyOn(jwtTokenService, 'isTokenExpired').and.returnValue(true);
+      vi.spyOn(jwtTokenService, 'isTokenExpired').mockReturnValue(true);
 
       // Act
       const result = service.isTokenExpired('expired-token');
@@ -224,7 +224,7 @@ describe('AuthService', () => {
 
     it('should return false if token is valid', () => {
       // Arrange
-      spyOn(jwtTokenService, 'isTokenExpired').and.returnValue(false);
+      vi.spyOn(jwtTokenService, 'isTokenExpired').mockReturnValue(false);
 
       // Act
       const result = service.isTokenExpired('valid-token');
@@ -238,7 +238,7 @@ describe('AuthService', () => {
     it('should return expiration date if token has exp claim', () => {
       // Arrange
       const futureDate = new Date(Date.now() + 3600000);
-      spyOn(jwtTokenService, 'getTokenExpiration').and.returnValue(futureDate);
+      vi.spyOn(jwtTokenService, 'getTokenExpiration').mockReturnValue(futureDate);
 
       // Act
       const result = service.getTokenExpiration();
@@ -249,7 +249,7 @@ describe('AuthService', () => {
 
     it('should return null if token is invalid', () => {
       // Arrange
-      spyOn(jwtTokenService, 'getTokenExpiration').and.returnValue(null);
+      vi.spyOn(jwtTokenService, 'getTokenExpiration').mockReturnValue(null);
 
       // Act
       const result = service.getTokenExpiration();
@@ -264,7 +264,7 @@ describe('AuthService', () => {
       // Arrange
       localStorage.setItem('jwt_token', 'test-token');
       localStorage.setItem('refresh_token', 'test-refresh-token');
-      spyOn(jwtTokenService, 'removeToken');
+      vi.spyOn(jwtTokenService, 'removeToken');
 
       // Act
       service.logout();

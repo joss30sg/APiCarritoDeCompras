@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { FormsModule } from '@angular/forms';
 import { ProductService } from '../../../application/services/product.service';
 import { Product } from '../../../shared/models/product.model';
@@ -7,7 +7,7 @@ import { Product } from '../../../shared/models/product.model';
 @Component({
   selector: 'app-product-list',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   templateUrl: './product-list.component.html',
   styleUrls: ['./product-list.component.scss']
 })

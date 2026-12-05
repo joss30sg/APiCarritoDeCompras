@@ -29,7 +29,7 @@ describe('App', () => {
   });
 
   it('should restore the session from localStorage on init', () => {
-    const dispatchSpy = spyOn(store, 'dispatch');
+    const dispatchSpy = vi.spyOn(store, 'dispatch');
     const fixture = TestBed.createComponent(App);
 
     fixture.componentInstance.ngOnInit();

@@ -1,5 +1,5 @@
 import { Component, OnInit, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
+
 import { ProductListComponent } from '../../components/product-list/product-list.component';
 import { AuthService } from '../../../application/services/auth.service';
 import { AuthState } from '../../../shared/models/auth.model';
@@ -13,7 +13,7 @@ import { takeUntil } from 'rxjs/operators';
 @Component({
   selector: 'app-home',
   standalone: true,
-  imports: [CommonModule, ProductListComponent],
+  imports: [ProductListComponent],
   templateUrl: './home.component.html',
   styleUrls: ['./home.component.scss']
 })

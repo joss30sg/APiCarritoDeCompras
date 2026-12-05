@@ -192,7 +192,15 @@ OBTENER TOKEN:
         });
 
         // Configuración de autenticación JWT
-        var jwtSecret = Configuration["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key not found.");
+        // La clave se define con Jwt__Key (variable de entorno o user-secrets).
+        // Si falta, se genera una clave aleatoria temporal: los tokens dejan de valer al reiniciar.
+        var jwtSecret = Configuration["Jwt:Key"];
+        if (string.IsNullOrWhiteSpace(jwtSecret))
+        {
+            jwtSecret = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64));
+            Configuration["Jwt:Key"] = jwtSecret; // la usa también AuthenticationService
+            Console.WriteLine("[JWT] Jwt__Key no está definido; se generó una clave temporal para esta ejecución");
+        }
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {

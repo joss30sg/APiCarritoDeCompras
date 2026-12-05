@@ -1,4 +1,6 @@
 @ShoppingCartApi_HostAddress = http://localhost:5276
+# Contraseña del usuario: la de Seed:TestUserPassword o la generada en el log del backend
+@password = <tu-contraseña>
 
 ### Registro de usuario
 POST {{ShoppingCartApi_HostAddress}}/api/v1/auth/register
@@ -6,7 +8,7 @@ Content-Type: application/json
 
 {
   "username": "testuser",
-  "password": "Password123!"
+  "password": "{{password}}"
 }
 
 ### Login de usuario
@@ -15,7 +17,7 @@ Content-Type: application/json
 
 {
   "username": "testuser",
-  "password": "Password123!"
+  "password": "{{password}}"
 }
 
 ### Añadir producto al carrito
