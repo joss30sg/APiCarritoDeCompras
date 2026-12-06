@@ -79,6 +79,34 @@ namespace ShoppingCartApi.Presentation.Controllers
 
         /// <summary>Autentica usuario y retorna token JWT</summary>
         /// <remarks>Valida credenciales y verifica bloqueo por intentos fallidos (5 intentos, 15 min lockout)</remarks>
+        /// <summary>Genera un JWT de demostración para probar la API desde Swagger (solo en desarrollo)</summary>
+        /// <remarks>
+        /// Pensado para quien evalúa el proyecto en local: ejecuta este endpoint, copia el valor de "token",
+        /// pulsa "Authorize" y pégalo en el campo Bearer. Inicia sesión como el usuario de prueba "testuser".
+        /// Fuera del entorno Development responde 404.
+        /// </remarks>
+        [HttpGet("demo-token")]
+        [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> DemoToken([FromServices] IWebHostEnvironment environment)
+        {
+            if (!environment.IsDevelopment())
+                return NotFound();
+
+            var authResponse = await _authenticationService.CreateDemoSessionAsync("testuser");
+            return Ok(ApiResponse<LoginResponse>.SuccessResponse(
+                new LoginResponse
+                {
+                    Token = authResponse.Token,
+                    RefreshToken = authResponse.RefreshToken,
+                    User = authResponse.User,
+                    ExpiresIn = 900 // 15 minutos
+                },
+                "Token de demostración (usuario testuser, válido por 15 minutos)",
+                StatusCodes.Status200OK
+            ));
+        }
+
         [HttpPost("login")]
         [Consumes("application/json")]
         [ProducesResponseType(typeof(ApiResponse<LoginResponse>), StatusCodes.Status200OK)]

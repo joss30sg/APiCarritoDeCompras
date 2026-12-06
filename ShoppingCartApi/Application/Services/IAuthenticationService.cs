@@ -28,6 +28,12 @@ namespace ShoppingCartApi.Application.Services
         Task<AuthResponse> LoginAsync(string username, string password);
 
         /// <summary>
+        /// Crea una sesión de demostración para un usuario existente sin pedir contraseña.
+        /// Solo se usa desde el endpoint demo-token, disponible únicamente en desarrollo.
+        /// </summary>
+        Task<AuthResponse> CreateDemoSessionAsync(string username);
+
+        /// <summary>
         /// Genera un nuevo token de acceso usando un refresh token válido.
         /// </summary>
         /// <param name="refreshToken">Token de refresco</param>

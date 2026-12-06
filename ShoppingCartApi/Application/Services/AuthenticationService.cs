@@ -157,6 +157,25 @@ namespace ShoppingCartApi.Application.Services
             };
         }
 
+        public async Task<AuthResponse> CreateDemoSessionAsync(string username)
+        {
+            var user = await _userRepository.GetByUsernameAsync(username)
+                ?? throw new NotFoundException($"El usuario de demostración '{username}' no existe");
+
+            var accessToken = GenerateAccessToken(user);
+            var refreshToken = GenerateRefreshToken();
+            user.RefreshToken = refreshToken;
+            user.RefreshTokenExpiryTime = DateTime.UtcNow.AddDays(RefreshTokenExpirationDays);
+            await _userRepository.UpdateUserAsync(user);
+
+            return new AuthResponse
+            {
+                Token = accessToken,
+                RefreshToken = refreshToken,
+                User = new UserInfo { Id = user.Id, Username = user.Username }
+            };
+        }
+
         /// <summary>
         /// Genera un nuevo token de acceso usando un refresh token válido.
         /// </summary>

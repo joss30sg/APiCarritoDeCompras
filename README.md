@@ -43,6 +43,19 @@ Application bundle generation complete
 
 ---
 
+## ⚡ PROBAR LA API EN 2 MINUTOS (sin contraseñas)
+
+Con la API corriendo en local (`dotnet run` en `ShoppingCartApi`), abre **http://localhost:5276/swagger** y:
+
+1. Abre **`GET /api/v1/auth/demo-token`** → **Try it out** → **Execute**.
+2. Copia el valor de **`token`** de la respuesta (sin comillas).
+3. Pulsa **Authorize**, pégalo en **Bearer** y confirma.
+4. Prueba el carrito, por ejemplo **`GET /api/v1/shopping-cart`** → **Try it out** → **Execute**.
+
+> El token es del usuario de prueba `testuser` y dura 15 minutos. Este endpoint solo existe en desarrollo; en producción responde 404.
+
+---
+
 ## 👤 CREDENCIALES DE PRUEBA
 
 El repositorio **no guarda contraseñas ni claves**. Al arrancar, la API crea los usuarios `admin` y `testuser`:
