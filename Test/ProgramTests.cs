@@ -14,9 +14,9 @@ using System.Text;
 using Microsoft.Extensions.Configuration;
 using System.Net.Http.Headers;
 using System.Net;
-using Microsoft.Extensions.DependencyInjection.Extensions; // Add this using directive
-using Microsoft.Extensions.Options; // Add this using directive
-using System.Net.Http.Json; // Add this using directive
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using System.Net.Http.Json;
 
 namespace ShoppingCartApi.Tests
 {
@@ -52,8 +52,13 @@ namespace ShoppingCartApi.Tests
 
             // Assert
             builder.Services.Should().Contain(s => s.ServiceType == typeof(IShoppingCartRepository) && s.ImplementationType == typeof(InMemoryShoppingCartRepository));
-            builder.Services.Should().Contain(s => s.ServiceType == typeof(IProductRepository) && s.ImplementationType == typeof(InMemoryProductRepository));
             builder.Services.Should().Contain(s => s.ServiceType == typeof(IUserRepository) && s.ImplementationType == typeof(InMemoryUserRepository));
+
+            // El catálogo y la reposición de stock de la demo comparten la misma instancia
+            using var provider = builder.Services.BuildServiceProvider();
+            var products = provider.GetRequiredService<IProductRepository>();
+            products.Should().BeOfType<InMemoryProductRepository>();
+            provider.GetRequiredService<IStockReplenisher>().Should().BeSameAs(products);
         }
 
         [Fact]

@@ -34,6 +34,9 @@ namespace ShoppingCartApi.Application.Services
         private const int AccessTokenExpirationMinutes = 15;
         private const int RefreshTokenExpirationDays = 7;
 
+        // Hash BCrypt de un valor aleatorio, con el mismo costo que los reales.
+        private static readonly string TimingDummyHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString());
+
         public AuthenticationService(IUserRepository userRepository, IConfiguration configuration)
         {
             _userRepository = userRepository ?? throw new ArgumentNullException(nameof(userRepository));
@@ -103,11 +106,13 @@ namespace ShoppingCartApi.Application.Services
                 throw new ValidationException(new[] { "Username and password are required" });
             }
 
-            //Obtener usuario
             var user = await _userRepository.GetByUsernameAsync(username);
             if (user == null)
             {
-                throw new NotFoundException($"User '{username}' not found");
+                // Se verifica igual contra un hash para que la respuesta tarde lo mismo
+                // y no delate si el usuario existe.
+                VerifyPassword(password, TimingDummyHash);
+                throw new InvalidCredentialsException();
             }
 
             // Verificar si la cuenta está bloqueada
@@ -131,7 +136,7 @@ namespace ShoppingCartApi.Application.Services
                 }
 
                 await _userRepository.UpdateUserAsync(user);
-                throw new ValidationException(new[] { "Invalid username or password" });
+                throw new InvalidCredentialsException();
             }
 
             // Credenciales válidas: resetear intentos fallidos

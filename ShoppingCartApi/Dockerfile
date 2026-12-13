@@ -1,30 +1,29 @@
-# Usa una imagen base de .NET SDK para construir la aplicación
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS build
+# Imagen única con la API y el frontend. Construir desde la raíz del repositorio:
+#   docker build -f ShoppingCartApi/Dockerfile -t shoppingcart .
+
+# 1) Frontend Angular
+FROM node:24-alpine AS frontend
+WORKDIR /ui
+COPY Frontend/ShoppingCartUI/package.json Frontend/ShoppingCartUI/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY Frontend/ShoppingCartUI/ ./
+RUN npx ng build --configuration production
+
+# 2) API .NET
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
+COPY Directory.Build.props ShoppingCartApiSolution.sln ./
+COPY ShoppingCartApi/ShoppingCartApi.csproj ShoppingCartApi/
+RUN dotnet restore ShoppingCartApi/ShoppingCartApi.csproj
+COPY ShoppingCartApi/ ShoppingCartApi/
+RUN dotnet publish ShoppingCartApi/ShoppingCartApi.csproj -c Release -f net10.0 -o /app/publish /p:UseAppHost=false --no-restore
 
-# Copia el archivo del proyecto y el resto del código fuente
-COPY ["ShoppingCartApi/ShoppingCartApi.csproj", "ShoppingCartApi/"]
-COPY ["ShoppingCartApiSolution.sln", "."]
-COPY . .
-
-# Restaura las dependencias
-WORKDIR /src/ShoppingCartApi
-RUN dotnet restore "ShoppingCartApi.csproj"
-
-# Construye la aplicación
-RUN dotnet build "ShoppingCartApi.csproj" -c Release -o /app/build
-
-# Publica la aplicación
-FROM build AS publish
-RUN dotnet publish "ShoppingCartApi.csproj" -c Release -o /app/publish /p:UseAppHost=false
-
-# Usa una imagen base de .NET ASP.NET para ejecutar la aplicación
-FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS final
+# 3) Imagen final: el build de Angular va a wwwroot y la API lo sirve en el mismo dominio
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
+ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
-
-# Copia los archivos publicados
-COPY --from=publish /app/publish .
-
-# Define el punto de entrada
+COPY --from=build /app/publish .
+COPY --from=frontend /ui/dist/ShoppingCartUI/browser ./wwwroot/
+USER $APP_UID
 ENTRYPOINT ["dotnet", "ShoppingCartApi.dll"]

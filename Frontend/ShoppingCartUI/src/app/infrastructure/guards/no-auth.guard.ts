@@ -18,19 +18,13 @@ export const noAuthGuard: CanActivateFn = (
     // Permitir acceso solo si no hay token válido
     const hasToken = authService.isTokenValid();
     
-    console.log('NoAuthGuard: Checking authentication...', {
-      hasToken,
-      path: state.url
-    });
     
     // Si NO hay token, permitir acceso a login/register
     if (!hasToken) {
-      console.log('NoAuthGuard: ✅ Sin autenticación - Permitiendo acceso a', state.url);
       return true;
     }
 
     // Si hay token, redirigir a home
-    console.log('NoAuthGuard: ❌ Con autenticación - Redirigiendo a / desde', state.url);
     router.navigate(['/']);
     return false;
   } catch (error) {

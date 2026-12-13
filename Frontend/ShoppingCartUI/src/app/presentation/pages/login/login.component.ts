@@ -1,9 +1,29 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
-import { Router, ActivatedRoute } from '@angular/router';
+import { Router, ActivatedRoute, RouterLink } from '@angular/router';
 import { AuthService } from '../../../application/services/auth.service';
 import { LoginRequest } from '../../../shared/models/auth.model';
+
+// El servidor responde lo mismo si el usuario no existe o si la contraseña es incorrecta.
+export function loginErrorMessage(error: HttpErrorResponse): string {
+  const serverMessage: string = error.error?.message ?? '';
+  if (error.status === 401) {
+    return 'Usuario o contraseña incorrectos.';
+  }
+  if (error.status === 429) {
+    const seconds = Number(error.error?.retryAfter) || 60;
+    return `Demasiados intentos. Espera ${seconds} segundos e inténtalo de nuevo.`;
+  }
+  if (error.status === 400 && /locked/i.test(serverMessage)) {
+    return 'Tu cuenta está bloqueada por varios intentos fallidos. Inténtalo de nuevo en 15 minutos.';
+  }
+  if (error.status === 400) {
+    return 'Revisa el usuario y la contraseña.';
+  }
+  return 'No se pudo conectar con el servidor. Inténtalo de nuevo.';
+}
 
 /**
  * Login Page Component
@@ -12,7 +32,7 @@ import { LoginRequest } from '../../../shared/models/auth.model';
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [FormsModule, ReactiveFormsModule],
+  imports: [FormsModule, ReactiveFormsModule, RouterLink],
   templateUrl: './login.component.html',
   styleUrls: ['./login.component.scss']
 })
@@ -23,26 +43,24 @@ export class LoginComponent implements OnInit {
   returnUrl: string = '';
   showPassword = false;
 
+  errorMessage = '';
+
   constructor(
     private formBuilder: FormBuilder,
     private authService: AuthService,
     private router: Router,
-    private route: ActivatedRoute
+    private route: ActivatedRoute,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
-    console.log('LoginComponent: ngOnInit called');
-    console.log('LoginComponent: Token valid?', this.authService.isTokenValid());
-    console.log('LoginComponent: Auth state:', this.authService.getAuthState());
     
     // Si ya está autenticado, redirigir a home
     if (this.authService.isTokenValid()) {
-      console.log('LoginComponent: Usuario ya autenticado, redirigiendo a home');
       this.router.navigate(['/']);
       return;
     }
 
-    console.log('LoginComponent: Usuario no autenticado, mostrando formulario de login');
     
     // Obtener URL de retorno
     this.returnUrl = this.route.snapshot.queryParams['returnUrl'] || '/';
@@ -88,30 +106,18 @@ export class LoginComponent implements OnInit {
       password: this.f['password'].value
     };
 
-    console.log('[LoginComponent] Enviando login request:', { 
-      username: loginRequest.username,
-      // NO mostrar password en console por seguridad
-    });
 
+    this.errorMessage = '';
     this.authService.login(loginRequest).subscribe({
-      next: (response) => {
-        console.log('[LoginComponent] Login exitoso, respuesta:', response);
-        console.log('[LoginComponent] Token guardado en localStorage:', this.authService.getToken());
+      next: () => {
         this.loading = false;
         this.router.navigate([this.returnUrl]);
       },
-      error: (error) => {
-        console.error('[LoginComponent] Error de login:', error);
-        console.error('[LoginComponent] Estado del token:', {
-          tokenExists: !!this.authService.getToken(),
-          isAuthenticated: this.authService.isAuthenticated()
-        });
+      error: (error: HttpErrorResponse) => {
         this.loading = false;
+        this.errorMessage = loginErrorMessage(error);
+        this.cdr.markForCheck();
       }
     });
-  }
-
-  goToRegister(): void {
-    this.router.navigate(['/register']);
   }
 }

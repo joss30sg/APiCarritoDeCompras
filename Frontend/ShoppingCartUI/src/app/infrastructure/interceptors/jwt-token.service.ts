@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { environment } from '../../../environments/environment';
 
 /**
  * JWT Token Service - Gestor Centralizado de Tokens
@@ -40,7 +41,7 @@ import { Injectable } from '@angular/core';
 export class JwtTokenService {
   private readonly TOKEN_KEY = 'jwt_token';
   private readonly REFRESH_TOKEN_KEY = 'refresh_token';
-  private readonly DEBUG = true; // Cambiar a false en producción para desactivar logs
+  private readonly DEBUG = !environment.production; // registros solo en desarrollo
 
   constructor() {
     if (this.DEBUG) {

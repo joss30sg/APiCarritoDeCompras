@@ -68,7 +68,7 @@ namespace ShoppingCartApi.Presentation.Controllers
                 return BadRequest(ApiResponse.ErrorResponse(
                     ex.Message,
                     StatusCodes.Status400BadRequest,
-                    ex.Errors?.Keys.ToList() ?? new List<string>()
+                    ex.Errors?.Values.SelectMany(v => v).ToList() ?? new List<string>()
                 ));
             }
             catch (Exception)
@@ -146,10 +146,10 @@ namespace ShoppingCartApi.Presentation.Controllers
                 return BadRequest(ApiResponse.ErrorResponse(
                     ex.Message,
                     StatusCodes.Status400BadRequest,
-                    ex.Errors?.Keys.ToList() ?? new List<string>()
+                    ex.Errors?.Values.SelectMany(v => v).ToList() ?? new List<string>()
                 ));
             }
-            catch (NotFoundException)
+            catch (InvalidCredentialsException)
             {
                 return Unauthorized(ApiResponse.ErrorResponse(
                     "Invalid credentials",

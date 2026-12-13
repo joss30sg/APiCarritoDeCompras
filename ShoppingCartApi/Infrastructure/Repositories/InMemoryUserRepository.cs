@@ -3,6 +3,7 @@ using ShoppingCartApi.Domain.Interfaces;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using System.Linq;
 using System.Threading.Tasks;
@@ -14,12 +15,14 @@ namespace ShoppingCartApi.Infrastructure.Repositories
         private readonly Dictionary<int, User> _users = new Dictionary<int, User>();
         private int _nextId = 1;
 
-        public InMemoryUserRepository(IConfiguration? configuration = null, ILogger<InMemoryUserRepository>? logger = null)
+        public InMemoryUserRepository(IConfiguration? configuration = null, ILogger<InMemoryUserRepository>? logger = null, IHostEnvironment? environment = null)
         {
             // Usuarios iniciales. Las contraseñas vienen de configuración (Seed__AdminPassword, Seed__TestUserPassword);
-            // si no se definen, se generan aleatorias y se muestran una vez en el log.
-            var adminPassword = ResolvePassword(configuration?["Seed:AdminPassword"], "admin", "Seed__AdminPassword", logger);
-            var testPassword = ResolvePassword(configuration?["Seed:TestUserPassword"], "testuser", "Seed__TestUserPassword", logger);
+            // si no se definen, se generan aleatorias. En desarrollo se muestran una vez en el log;
+            // en producción no, porque los registros se guardan y otras personas pueden leerlos.
+            var showGenerated = environment?.IsProduction() != true;
+            var adminPassword = ResolvePassword(configuration?["Seed:AdminPassword"], "admin", "Seed__AdminPassword", logger, showGenerated);
+            var testPassword = ResolvePassword(configuration?["Seed:TestUserPassword"], "testuser", "Seed__TestUserPassword", logger, showGenerated);
 
             var adminUser = new User
             {
@@ -39,12 +42,17 @@ namespace ShoppingCartApi.Infrastructure.Repositories
             _users.Add(testUser.Id, testUser);
         }
 
-        private static string ResolvePassword(string? configured, string username, string settingName, ILogger? logger)
+        private static string ResolvePassword(string? configured, string username, string settingName, ILogger? logger, bool showGenerated)
         {
             if (!string.IsNullOrWhiteSpace(configured))
                 return configured;
 
             var generated = "Aa1!" + Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
+            if (!showGenerated)
+            {
+                logger?.LogWarning("{Setting} no está definido: el usuario '{User}' tiene una contraseña aleatoria que no se muestra. Defínela para poder usarlo.", settingName, username);
+                return generated;
+            }
             if (logger != null)
                 logger.LogWarning("{Setting} no está definido. Contraseña generada para '{User}': {Password}", settingName, username, generated);
             else

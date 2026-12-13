@@ -116,7 +116,7 @@ namespace ShoppingCartApi.Tests
         public async Task Login_Returns401_WhenUserDoesNotExist()
         {
             _authService.Setup(s => s.LoginAsync("nonexistentuser", "wrongpassword"))
-                .ThrowsAsync(new NotFoundException("User not found"));
+                .ThrowsAsync(new InvalidCredentialsException());
 
             var result = await _controller.Login(new LoginRequest { Username = "nonexistentuser", Password = "wrongpassword" });
 

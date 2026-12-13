@@ -12,7 +12,7 @@
       <!-- Form Section -->
       <div class="form-section">
         <h2>Iniciar Sesión</h2>
-        <p class="subtitle">Accede a tu cuenta para continuar comprando</p>
+        <p class="subtitle">Inicia sesión o crea una cuenta en segundos para probar la tienda.</p>
 
         <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
           <!-- Username Field -->
@@ -79,6 +79,10 @@
                 }
               </div>
 
+              @if (errorMessage) {
+                <div class="login-error" role="alert">{{ errorMessage }}</div>
+              }
+
               <!-- Submit Button -->
               <button
                 type="submit"
@@ -93,7 +97,7 @@
             <!-- Register Section -->
             <div class="register-section">
               <p class="register-text">¿No tienes cuenta?</p>
-              <a (click)="goToRegister()" class="register-link">Crear una nueva cuenta</a>
+              <a routerLink="/register" class="register-link">Crear una nueva cuenta</a>
             </div>
           </div>
 

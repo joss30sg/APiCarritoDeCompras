@@ -1,69 +1,138 @@
-<div class="register-container">
-  <div class="register-card">
-    <h1>Crear Cuenta</h1>
-
-    @if (error) {
-      <div class="error-message">
-        {{ error }}
-      </div>
-    }
-
-    <form (ngSubmit)="register()">
-      <div class="form-group">
-        <label for="name">Nombre:</label>
-        <input
-          type="text"
-          id="name"
-          [(ngModel)]="name"
-          name="name"
-          placeholder="Ingresa tu nombre"
-          required
-          />
+<div class="login-container">
+  <div class="login-wrapper">
+    <div class="login-card">
+      <div class="login-header">
+        <div class="logo-section">
+          <h1 class="logo-text">🛒 Carrito de Compras</h1>
+          <p class="tagline">Compra de forma segura y rápida</p>
         </div>
+      </div>
 
-        <div class="form-group">
-          <label for="email">Email:</label>
-          <input
-            type="email"
-            id="email"
-            [(ngModel)]="email"
-            name="email"
-            placeholder="Ingresa tu email"
-            required
-            />
+      <div class="form-section">
+        <h2>Crear cuenta</h2>
+        <p class="subtitle">Regístrate en segundos para empezar a comprar</p>
+
+        <form [formGroup]="form" (ngSubmit)="register()" novalidate>
+          <div class="form-group">
+            <label for="username" class="form-label">
+              <span class="label-text">Usuario</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-icon">👤</span>
+              <input
+                type="text"
+                id="username"
+                formControlName="username"
+                class="form-control"
+                placeholder="Elige un nombre de usuario"
+                autocomplete="username"
+                [class.is-invalid]="showError('username')"
+                [attr.aria-invalid]="showError('username')"
+                aria-describedby="username-help"
+              />
+            </div>
+            @if (showError('username')) {
+              <div class="invalid-feedback" id="username-help">
+                @if (f['username'].errors?.['required']) {
+                  <span>El usuario es requerido</span>
+                } @else if (f['username'].errors?.['minlength']) {
+                  <span>El usuario debe tener al menos 3 caracteres</span>
+                } @else if (f['username'].errors?.['maxlength']) {
+                  <span>El usuario puede tener hasta 50 caracteres</span>
+                }
+              </div>
+            } @else {
+              <div class="field-hint" id="username-help">Entre 3 y 50 caracteres</div>
+            }
           </div>
 
           <div class="form-group">
-            <label for="password">Contraseña:</label>
-            <input
-              type="password"
-              id="password"
-              [(ngModel)]="password"
-              name="password"
-              placeholder="Ingresa tu contraseña"
-              required
+            <label for="password" class="form-label">
+              <span class="label-text">Contraseña</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-icon">🔒</span>
+              <input
+                [type]="showPassword ? 'text' : 'password'"
+                id="password"
+                formControlName="password"
+                class="form-control"
+                placeholder="Crea una contraseña"
+                autocomplete="new-password"
+                [class.is-invalid]="showError('password')"
+                [attr.aria-invalid]="showError('password')"
+                aria-describedby="password-help"
+              />
+              <button
+                type="button"
+                class="toggle-password"
+                (click)="showPassword = !showPassword"
+                [attr.aria-label]="showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'"
+              >
+                {{ showPassword ? '👁️' : '👁️‍🗨️' }}
+              </button>
+            </div>
+            @if (showError('password')) {
+              <div class="invalid-feedback" id="password-help">
+                @if (f['password'].errors?.['required']) {
+                  <span>La contraseña es requerida</span>
+                } @else if (f['password'].errors?.['minlength']) {
+                  <span>La contraseña debe tener al menos 6 caracteres</span>
+                }
+              </div>
+            } @else {
+              <div class="field-hint" id="password-help">Mínimo 6 caracteres</div>
+            }
+          </div>
+
+          <div class="form-group">
+            <label for="confirmPassword" class="form-label">
+              <span class="label-text">Confirmar contraseña</span>
+            </label>
+            <div class="input-wrapper">
+              <span class="input-icon">🔒</span>
+              <input
+                [type]="showPassword ? 'text' : 'password'"
+                id="confirmPassword"
+                formControlName="confirmPassword"
+                class="form-control"
+                placeholder="Repite la contraseña"
+                autocomplete="new-password"
+                [class.is-invalid]="showMismatch()"
+                [attr.aria-invalid]="showMismatch()"
+                aria-describedby="confirm-help"
               />
             </div>
-
-            <div class="form-group">
-              <label for="confirmPassword">Confirmar Contraseña:</label>
-              <input
-                type="password"
-                id="confirmPassword"
-                [(ngModel)]="confirmPassword"
-                name="confirmPassword"
-                placeholder="Confirma tu contraseña"
-                required
-                />
+            @if (showMismatch()) {
+              <div class="invalid-feedback" id="confirm-help">
+                @if (f['confirmPassword'].errors?.['required']) {
+                  <span>Confirma tu contraseña</span>
+                } @else {
+                  <span>Las contraseñas no coinciden</span>
+                }
               </div>
-
-              <button type="submit" [disabled]="loading" class="btn-primary">
-                {{ loading ? 'Cargando...' : 'Registrarse' }}
-              </button>
-            </form>
-
-            <p class="login-link">
-              ¿Ya tienes cuenta? <a (click)="goToLogin()">Inicia sesión aquí</a>
-            </p>
+            }
           </div>
+
+          @if (error) {
+            <div class="login-error" role="alert">{{ error }}</div>
+          }
+
+          <button type="submit" class="btn-primary btn-full" [disabled]="loading">
+            <span class="btn-icon">✨</span>
+            {{ loading ? '⏳ Creando cuenta...' : 'Crear cuenta' }}
+          </button>
+        </form>
+
+        <div class="register-section">
+          <p class="register-text">¿Ya tienes cuenta?</p>
+          <a routerLink="/login" class="register-link">Inicia sesión</a>
         </div>
+      </div>
+
+      <div class="login-footer">
+        <p class="footer-text">🔒 Tu contraseña se guarda cifrada</p>
+      </div>
+    </div>
+  </div>
+</div>

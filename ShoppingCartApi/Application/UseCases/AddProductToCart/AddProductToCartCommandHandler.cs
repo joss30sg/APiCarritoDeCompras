@@ -38,13 +38,25 @@ namespace ShoppingCartApi.Application.UseCases.AddProductToCart
             var cart = await _shoppingCartRepository.GetByIdAsync(request.CartId);
             if (cart == null)
             {
-                cart = new ShoppingCart { Id = request.CartId };
+                // El ID del carrito es el del usuario dueño
+                cart = new ShoppingCart { Id = request.CartId, UserId = request.CartId };
             }
 
             var product = await _productRepository.GetByIdAsync(request.ProductId);
             if (product == null)
             {
-                throw new Exception($"Product with ID {request.ProductId} not found.");
+                throw new NotFoundException($"Product with ID {request.ProductId} not found.");
+            }
+
+            // Sin stock no se agrega; tampoco cantidades que el stock no cubre
+            var enCarrito = cart.Items.FirstOrDefault(i => i.ProductId == product.Id)?.Quantity ?? 0;
+            if (product.Stock <= 0)
+            {
+                throw new ValidationException(new[] { $"{product.Name} is out of stock." });
+            }
+            if (request.Quantity < 1 || enCarrito + request.Quantity > product.Stock)
+            {
+                throw new ValidationException(new[] { $"Only {product.Stock} units of {product.Name} are available." });
             }
 
             var validationSpec = new ProductAttributeValidationSpecification(product, request.SelectedAttributeGroups);

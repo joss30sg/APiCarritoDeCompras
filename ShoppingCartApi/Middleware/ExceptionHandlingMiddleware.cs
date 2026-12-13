@@ -1,19 +1,30 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging;
+using ShoppingCartApi.Domain.Exceptions;
+using ShoppingCartApi.Presentation.Models;
 using System;
-using System.Net;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
-using ShoppingCartApi.Domain.Exceptions;
 
 namespace ShoppingCartApi.Middleware
 {
+    /// <summary>
+    /// Único lugar donde las excepciones se convierten en respuestas HTTP. Los controladores
+    /// no capturan excepciones: las del dominio llegan aquí y salen con su código y el formato ApiResponse.
+    /// </summary>
     public class ExceptionHandlingMiddleware
     {
-        private readonly RequestDelegate _next;
+        private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web);
 
-        public ExceptionHandlingMiddleware(RequestDelegate next)
+        private readonly RequestDelegate _next;
+        private readonly ILogger<ExceptionHandlingMiddleware>? _logger;
+
+        public ExceptionHandlingMiddleware(RequestDelegate next, ILogger<ExceptionHandlingMiddleware>? logger = null)
         {
             _next = next;
+            _logger = logger;
         }
 
         public async Task InvokeAsync(HttpContext httpContext)
@@ -28,41 +39,38 @@ namespace ShoppingCartApi.Middleware
             }
         }
 
-        private static Task HandleExceptionAsync(HttpContext context, Exception exception)
+        // Traduce cada excepción del dominio a su código HTTP. Lo desconocido es un 500 sin detalles.
+        public static (int StatusCode, string Message, List<string> Errors) Map(Exception exception) => exception switch
         {
-            context.Response.ContentType = "application/json";
-            var statusCode = HttpStatusCode.InternalServerError;
-            var message = "An unexpected error occurred.";
-            var errors = new Dictionary<string, string[]>();
+            ValidationException e => (StatusCodes.Status400BadRequest, e.Message, e.Errors.Values.SelectMany(v => v).ToList()),
+            InvalidCredentialsException e => (StatusCodes.Status401Unauthorized, e.Message, new List<string>()),
+            PaymentDeclinedException e => (StatusCodes.Status402PaymentRequired, e.Message, new List<string>()),
+            NotFoundException e => (StatusCodes.Status404NotFound, e.Message, new List<string>()),
+            ConflictException e => (StatusCodes.Status409Conflict, e.Message, e.Details.ToList()),
+            IdempotencyKeyMismatchException e => (StatusCodes.Status422UnprocessableEntity, e.Message, new List<string>()),
+            _ => (StatusCodes.Status500InternalServerError, "An unexpected error occurred.", new List<string>())
+        };
 
-            switch (exception)
+        private async Task HandleExceptionAsync(HttpContext context, Exception exception)
+        {
+            var (statusCode, message, errors) = Map(exception);
+
+            if (statusCode == StatusCodes.Status500InternalServerError)
             {
-                case NotFoundException notFoundException:
-                    statusCode = HttpStatusCode.NotFound;
-                    message = notFoundException.Message;
-                    break;
-                case ValidationException validationException:
-                    statusCode = HttpStatusCode.BadRequest;
-                    message = validationException.Message;
-                    errors = (Dictionary<string, string[]>)validationException.Errors;
-                    break;
-                // Puedes añadir más tipos de excepciones personalizadas aquí
-                default:
-                    // Para otras excepciones no manejadas, se mantiene el error 500
-                    // En producción, se debería loggear el error completo pero no exponerlo al cliente.
-                    break;
+                // El detalle queda en los registros del servidor, nunca en la respuesta
+                _logger?.LogError(exception, "Error no controlado en {Method} {Path}", context.Request.Method, context.Request.Path);
             }
 
-            context.Response.StatusCode = (int)statusCode;
-
-            var response = new
+            if (context.Response.HasStarted)
             {
-                statusCode = (int)statusCode,
-                message = message,
-                errors = errors.Any() ? errors : null
-            };
+                return;
+            }
 
-            return context.Response.WriteAsync(JsonSerializer.Serialize(response));
+            context.Response.Clear();
+            context.Response.StatusCode = statusCode;
+            context.Response.ContentType = "application/json";
+            var body = ApiResponse.ErrorResponse(message, statusCode, errors);
+            await context.Response.WriteAsync(JsonSerializer.Serialize(body, JsonOptions));
         }
     }
 }

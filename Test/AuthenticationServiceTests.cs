@@ -1,5 +1,6 @@
 using Xunit;
 using Moq;
+using FluentAssertions;
 using ShoppingCartApi.Domain.Entities;
 using ShoppingCartApi.Domain.Interfaces;
 using ShoppingCartApi.Domain.Exceptions;
@@ -164,23 +165,39 @@ namespace ShoppingCartApi.Tests
         }
 
         [Fact]
-        public async Task LoginAsync_WithNonexistentUser_ShouldThrowNotFoundException()
+        public async Task LoginAsync_WithNonexistentUser_ShouldThrowInvalidCredentials()
         {
             // Arrange
             var username = "nonexistent";
-            
+
             _mockUserRepository
                 .Setup(x => x.GetByUsernameAsync(username))
                 .ReturnsAsync((User?)null);
 
             // Act & Assert
-            await Assert.ThrowsAsync<NotFoundException>(
+            var ex = await Assert.ThrowsAsync<InvalidCredentialsException>(
                 async () => await _authService.LoginAsync(username, "anypassword")
             );
+            ex.Message.Should().NotContain(username);
+        }
+
+        // Usuario inexistente y contraseña incorrecta deben ser indistinguibles.
+        [Fact]
+        public async Task LoginAsync_UnknownUserAndWrongPassword_GiveTheSameError()
+        {
+            var user = new User { Id = 1, Username = "real", PasswordHash = _authService.HashPassword("CorrectPassword123!") };
+            _mockUserRepository.Setup(x => x.GetByUsernameAsync("real")).ReturnsAsync(user);
+            _mockUserRepository.Setup(x => x.GetByUsernameAsync("ghost")).ReturnsAsync((User?)null);
+            _mockUserRepository.Setup(x => x.UpdateUserAsync(It.IsAny<User>())).Returns(Task.CompletedTask);
+
+            var wrongPassword = await Assert.ThrowsAsync<InvalidCredentialsException>(() => _authService.LoginAsync("real", "WrongPassword123!"));
+            var unknownUser = await Assert.ThrowsAsync<InvalidCredentialsException>(() => _authService.LoginAsync("ghost", "WrongPassword123!"));
+
+            unknownUser.Message.Should().Be(wrongPassword.Message);
         }
 
         [Fact]
-        public async Task LoginAsync_WithWrongPassword_ShouldThrowValidationException()
+        public async Task LoginAsync_WithWrongPassword_ShouldThrowInvalidCredentials()
         {
             // Arrange
             var username = "testuser";
@@ -206,7 +223,7 @@ namespace ShoppingCartApi.Tests
                 .Returns(Task.CompletedTask);
 
             // Act & Assert
-            await Assert.ThrowsAsync<ValidationException>(
+            await Assert.ThrowsAsync<InvalidCredentialsException>(
                 async () => await _authService.LoginAsync(username, wrongPassword)
             );
 

@@ -1,30 +1,82 @@
 <div class="products-container">
-  <h2>Productos Disponibles</h2>
+  <div class="catalog-header">
+    <h2>Productos disponibles</h2>
+    @if (!loading && !loadError) {
+      <span class="catalog-count">{{ visibleProducts.length }} productos</span>
+    }
+  </div>
+
+  <div class="catalog-tools">
+    <label class="search">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" [(ngModel)]="searchTerm" name="search" placeholder="Buscar productos" aria-label="Buscar productos">
+    </label>
+    <select class="sort" [(ngModel)]="sortBy" name="sort" aria-label="Ordenar productos">
+      <option value="relevance">Destacados</option>
+      <option value="price-asc">Precio: menor a mayor</option>
+      <option value="price-desc">Precio: mayor a menor</option>
+      <option value="name">Nombre (A-Z)</option>
+    </select>
+  </div>
+
+  @if (categories.length > 0) {
+    <div class="category-chips" role="group" aria-label="Filtrar por categoría">
+      <button class="chip" [class.active]="selectedCategory === ''" [attr.aria-pressed]="selectedCategory === ''" (click)="selectCategory('')">Todos</button>
+      @for (category of categories; track category) {
+        <button class="chip" [class.active]="selectedCategory === category" [attr.aria-pressed]="selectedCategory === category" (click)="selectCategory(category)">{{ category }}</button>
+      }
+    </div>
+  }
+
+  @if (loading) {
+    <div class="products-grid">
+      @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+        <div class="product-card skeleton"><div class="product-image"></div><div class="product-info"><div class="line"></div><div class="line short"></div></div></div>
+      }
+    </div>
+  } @else if (loadError) {
+    <div class="catalog-error" role="alert">
+      <p>No se pudo cargar el catálogo. Revisa que la API esté encendida.</p>
+      <button class="add-btn retry" (click)="loadProducts()">Reintentar</button>
+    </div>
+  } @else if (visibleProducts.length === 0) {
+    <div class="no-results">
+      <p>No encontramos productos para "{{ searchTerm }}".</p>
+      <button class="chip" (click)="clearFilters()">Quitar filtros</button>
+    </div>
+  } @else {
   <div class="products-grid">
-    @for (product of products; track product) {
+    @for (product of visibleProducts; track product.id) {
       <div class="product-card">
-        <div class="product-image">
-          <img [src]="product.imageUrl" [alt]="product.name" />
+        <div class="product-image" [class.sold-out]="product.quantity === 0">
+          <img [src]="product.imageUrl" [alt]="product.name" loading="lazy" />
+          @if (product.quantity === 0) {
+            <span class="sold-out-badge">Agotado</span>
+          }
+          @if (product.category) {
+            <span class="category-badge">{{ product.category }}</span>
+          }
         </div>
         <div class="product-info">
           <h3>{{ product.name }}</h3>
           <p class="description">{{ product.description }}</p>
           <div class="product-footer">
             <span class="price">S/ {{ product.price.toFixed(2) }}</span>
-            <span class="stock" [class.low-stock]="product.quantity <= 5">
-              Stock: {{ product.quantity }}
+            <span class="stock" [class.low-stock]="product.quantity > 0 && product.quantity <= 5" [class.no-stock]="product.quantity === 0">
+              {{ product.quantity === 0 ? 'Sin stock' : 'Stock: ' + product.quantity }}
             </span>
           </div>
           <button
             class="add-btn"
             (click)="openProductModal(product)"
-            [disabled]="product.quantity === 0">
-            {{ product.quantity === 0 ? 'Agotado' : 'Agregar al Carrito' }}
+            [disabled]="product.quantity === 0 || isPurchased(product)">
+            {{ isPurchased(product) ? '✓ Ya comprado' : product.quantity === 0 ? 'Agotado' : 'Agregar al carrito' }}
           </button>
         </div>
       </div>
     }
   </div>
+  }
 </div>
 
 <!-- Modal para agregar producto -->
@@ -64,6 +116,7 @@
                 <input
                   type="number"
                   [(ngModel)]="selectedQuantity"
+                  (ngModelChange)="quantityError = ''"
                   min="1"
                   [max]="selectedProduct.quantity"
                   class="qty-input">
@@ -75,10 +128,13 @@
                   </button>
                 </div>
               </div>
+              @if (quantityError) {
+                <p class="quantity-error" role="alert">{{ quantityError }}</p>
+              }
               <!-- Subtotal -->
               <div class="subtotal-section">
                 <span class="subtotal-label">Subtotal:</span>
-                <span class="subtotal-price">S/ {{ (selectedProduct.price * selectedQuantity).toFixed(2) }}</span>
+                <span class="subtotal-price">{{ modalSubtotal === null ? '—' : 'S/ ' + modalSubtotal.toFixed(2) }}</span>
               </div>
             </div>
           </div>

@@ -347,3 +347,28 @@ $bg-light: #f9fafb;
   }
 }
 
+
+.login-error {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  border: 1px solid rgba($error-color, 0.35);
+  background: rgba($error-color, 0.08);
+  color: $error-color;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+// Texto de ayuda bajo el campo (también lo usa la página de registro)
+.field-hint {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: $text-light;
+}
+
+.register-link:focus-visible,
+.toggle-password:focus-visible {
+  outline: 3px solid rgba($primary-color, 0.4);
+  outline-offset: 2px;
+  border-radius: 4px;
+}

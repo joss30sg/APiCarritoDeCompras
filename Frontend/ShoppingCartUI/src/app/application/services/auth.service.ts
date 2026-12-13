@@ -3,46 +3,17 @@ import { HttpClient } from '@angular/common/http';
 import { Observable, BehaviorSubject, tap, catchError, throwError } from 'rxjs';
 import { LoginRequest, RegisterRequest, AuthResponse, AuthState } from '../../shared/models/auth.model';
 import { JwtTokenService } from '../../infrastructure/interceptors/jwt-token.service';
+import { environment } from '../../../environments/environment';
 
 /**
- * Authentication Service - Repository Pattern (REFACTORED)
- * 
- * Responsabilidad ÚNICA:
- * - Realizar llamadas HTTP a la API de autenticación
- * - NO maneja estado global (eso es responsabilidad de AuthEffects/Store)
- * - NO guarda tokens en localStorage (eso es responsabilidad de AuthEffects)
- * 
- * Patrón: Repository Pattern + Dependency Injection
- * Principios SOLID:
- * - Single Responsibility: Solo HTTP calls
- * - Dependency Inversion: Inyecta HttpClient
- * 
- * El flujo de autenticación es:
- * 1. Componente dispatch AuthActions.login()
- * 2. AuthEffects captura la acción y llama a AuthService.login()
- * 3. AuthService hace HTTP call a la API
- * 4. AuthEffects recibe la respuesta y guarda en localStorage + Store
- * 5. Componente se suscribe al Store y obtiene estado actualizado
- * 
- * @example
- * // En un componente
- * this.store.dispatch(AuthActions.login({ request: credentials }));
- * 
- * // En effects
- * login$ = createEffect(() =>
- *   this.actions$.pipe(
- *     ofType(AuthActions.login),
- *     switchMap(({ request }) =>
- *       this.authService.login(request).pipe(...)
- *     )
- *   )
- * );
+ * Inicio de sesión, registro y estado de la sesión.
+ * El token se guarda con JwtTokenService; el interceptor lo agrega a cada llamada a la API.
  */
 @Injectable({
   providedIn: 'root'
 })
 export class AuthService {
-  private readonly apiUrl = 'http://localhost:5276/api/v1/auth';
+  private readonly apiUrl = `${environment.apiUrl}/auth`;
   
   // Estado de autenticación
   private authStateSubject = new BehaviorSubject<AuthState>({
@@ -70,11 +41,18 @@ export class AuthService {
     if (token && !this.jwtTokenService.isTokenExpired(token)) {
       this.authStateSubject.next({
         isAuthenticated: true,
-        user: null,
+        user: this.userFromToken(token),
         token: token,
         error: null
       });
     }
+  }
+
+  // Al recargar la página el usuario se reconstruye con los datos del propio token
+  private userFromToken(token: string): { id: string; username: string } | null {
+    const claims = this.jwtTokenService.decodeToken(token);
+    if (!claims) return null;
+    return { id: String(claims.nameid ?? claims.userId ?? ''), username: claims.unique_name ?? claims.name ?? '' };
   }
 
   /**
@@ -87,7 +65,6 @@ export class AuthService {
   register(request: RegisterRequest): Observable<any> {
     return this.httpClient.post<any>(`${this.apiUrl}/register`, request).pipe(
       tap((response: any) => {
-        console.log('[AuthService] Respuesta de registro recibida:', response);
         
         // Extraer token de la respuesta (estructura: { success, data: { token, ... }, ... })
         const token = response?.data?.token;
@@ -95,16 +72,16 @@ export class AuthService {
           this.jwtTokenService.setToken(token);
           this.updateAuthState({
             isAuthenticated: true,
+            user: this.userFromToken(token),
             token: token,
             error: null
           });
-          console.log('[AuthService] Registro exitoso, token guardado en localStorage');
         } else {
           console.warn('[AuthService] No se encontró token en respuesta de registro');
         }
       }),
+      // El error se muestra en el formulario; no hace falta repetirlo en la consola.
       catchError((error) => {
-        console.error('[AuthService] Error durante registro:', error);
         this.updateAuthState({
           isAuthenticated: false,
           error: error?.error?.message || 'Error en registro'
@@ -124,7 +101,6 @@ export class AuthService {
   login(request: LoginRequest): Observable<any> {
     return this.httpClient.post<any>(`${this.apiUrl}/login`, request).pipe(
       tap((response: any) => {
-        console.log('[AuthService] Respuesta de login recibida:', response);
         
         // Extraer token de la respuesta (estructura: { success, data: { token, ... }, ... })
         const token = response?.data?.token;
@@ -136,11 +112,11 @@ export class AuthService {
           // Actualizar estado de autenticación
           this.updateAuthState({
             isAuthenticated: true,
+            user: this.userFromToken(token),
             token: token,
             error: null
           });
           
-          console.log('[AuthService] Login exitoso, token guardado en localStorage');
         } else {
           console.error('[AuthService] No se encontró token en la respuesta de login', {
             response,
@@ -151,7 +127,6 @@ export class AuthService {
         }
       }),
       catchError((error) => {
-        console.error('[AuthService] Error durante login:', error);
         this.updateAuthState({
           isAuthenticated: false,
           error: error?.error?.message || 'Error en autenticación'
@@ -256,11 +231,7 @@ export class AuthService {
   }
 
   /**
-   * Limpiar toda la sesión del usuario
-   * Elimina tokens del localStorage
-   * 
-   * NOTA: Esto es llamado por AuthEffects al hacer logout,
-   * pero se incluye aquí para permitir logout de emergencia si es necesario.
+   * Cierra la sesión: borra el token y limpia el estado.
    */
   logout(): void {
     this.jwtTokenService.removeToken();

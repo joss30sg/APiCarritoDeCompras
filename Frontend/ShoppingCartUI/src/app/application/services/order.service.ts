@@ -1,46 +1,213 @@
 import { Injectable } from '@angular/core';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { Order, OrderItem } from '../../shared/models/order.model';
+import { HttpClient, HttpErrorResponse, HttpHeaders } from '@angular/common/http';
+import { BehaviorSubject, Observable, firstValueFrom, map, tap } from 'rxjs';
+import { Order, OrderStatus, PaymentMethod, PaymentSelection } from '../../shared/models/order.model';
 import { CartItem } from '../../shared/models/product.model';
+import { environment } from '../../../environments/environment';
+
+// Si ok es false no se cobró nada.
+export type PlaceOrderResult =
+  | { ok: true; order: Order }
+  | {
+      ok: false;
+      reason: 'PAGO_EN_CURSO' | 'CARRITO_VACIO' | 'PRODUCTOS_YA_COMPRADOS' | 'PAGO_RECHAZADO' | 'SESION_EXPIRADA' | 'ERROR';
+      duplicates?: CartItem[];
+    };
+
+interface OrderApiDto {
+  id: string;
+  orderNumber: string;
+  items: { productId: number; name: string; unitPrice: number; quantity: number; subtotal: number; imageUrl?: string | null }[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  createdAtUtc: string;
+  paymentMethod: PaymentMethod;
+  cardBrand?: string | null;
+  cardLast4?: string | null;
+  paymentStatus: 'paid' | 'pending';
+  tracking?: {
+    status: OrderStatus;
+    estimatedDeliveryUtc: string;
+    steps: { status: OrderStatus; atUtc: string; completed: boolean }[];
+  };
+}
+
+interface PendingPayment {
+  fingerprint: string;
+  idempotencyKey: string;
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class OrderService {
-  private readonly STORAGE_KEY = 'shopping_cart_orders';
+  static readonly API_URL = `${environment.apiUrl}/orders`;
+
+  private readonly PENDING_PAYMENT_KEY = 'pending_payment';
+
+  // Órdenes del usuario conectado, tal como las guarda el servidor
   private ordersSubject = new BehaviorSubject<Order[]>([]);
   public orders$: Observable<Order[]> = this.ordersSubject.asObservable();
 
-  constructor() {
-    this.loadOrdersFromStorage();
+  // Evita que un doble clic envíe dos pagos.
+  private paymentInProgress = false;
+
+  constructor(private http: HttpClient) {}
+
+  /** Trae el historial del usuario conectado desde GET /api/v1/orders. */
+  loadOrders(): Observable<Order[]> {
+    return this.http.get<{ data: OrderApiDto[] }>(OrderService.API_URL).pipe(
+      map(response => response.data.map(dto => this.toOrder(dto))),
+      tap(orders => this.ordersSubject.next(orders))
+    );
   }
 
-  /**
-   * Crea una nueva orden a partir de los items del carrito
-   */
-  createOrder(cartItems: CartItem[]): Order {
-    const subtotal = this.calculateSubtotal(cartItems);
-    const tax = subtotal * 0.10; // 10% de impuesto
-    const total = subtotal + tax;
+  /** Al cerrar sesión: el siguiente usuario no debe ver estas órdenes. */
+  clearOrders(): void {
+    this.ordersSubject.next([]);
+    localStorage.removeItem(this.PENDING_PAYMENT_KEY);
+  }
 
-    const order: Order = {
-      id: this.generateOrderId(),
-      orderNumber: this.generateOrderNumber(),
-      userId: this.getCurrentUserId(),
-      items: cartItems.map(item => ({
-        id: item.product.id,
-        name: item.product.name,
-        price: item.product.price,
+  async placeOrder(cartItems: CartItem[], payment: PaymentSelection): Promise<PlaceOrderResult> {
+    if (this.paymentInProgress) {
+      return { ok: false, reason: 'PAGO_EN_CURSO' };
+    }
+    if (cartItems.length === 0) {
+      return { ok: false, reason: 'CARRITO_VACIO' };
+    }
+
+    this.paymentInProgress = true;
+    try {
+      // Si ya sabemos que algo está comprado, no hace falta llamar al servidor.
+      const knownDuplicates = cartItems.filter(item => this.isProductPurchased(item.product.id));
+      if (knownDuplicates.length > 0) {
+        return { ok: false, reason: 'PRODUCTOS_YA_COMPRADOS', duplicates: knownDuplicates };
+      }
+
+      const idempotencyKey = this.getIdempotencyKeyFor(cartItems, payment);
+      const body = {
+        items: cartItems.map(item => ({ productId: Number(item.product.id), quantity: item.quantity })),
+        payment: {
+          method: payment.method,
+          cardBrand: payment.method === 'card' ? payment.cardBrand : undefined,
+          cardLast4: payment.method === 'card' ? payment.cardLast4 : undefined
+        }
+      };
+
+      const response = await firstValueFrom(
+        this.http.post<{ data: OrderApiDto }>(OrderService.API_URL, body, {
+          headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey })
+        })
+      );
+
+      const order = this.toOrder(response.data);
+      this.addOrder(order);
+      localStorage.removeItem(this.PENDING_PAYMENT_KEY);
+      return { ok: true, order };
+    } catch (error) {
+      return this.handlePaymentError(error, cartItems);
+    } finally {
+      this.paymentInProgress = false;
+    }
+  }
+
+  isPaymentInProgress(): boolean {
+    return this.paymentInProgress;
+  }
+
+  /** ¿El usuario conectado ya compró este producto? */
+  isProductPurchased(productId: string): boolean {
+    return this.ordersSubject.value.some(order => order.items.some(item => item.id === productId));
+  }
+
+  // Si el carrito es igual al del último intento fallido se reutiliza la clave,
+  // así el servidor reconoce el reintento y no cobra dos veces.
+  private getIdempotencyKeyFor(cartItems: CartItem[], payment: PaymentSelection): string {
+    const fingerprint = cartItems
+      .map(item => `${item.product.id}x${item.quantity}`)
+      .sort()
+      .join(';') + `|${payment.method}:${payment.cardBrand ?? ''}:${payment.cardLast4 ?? ''}`;
+
+    const pending = this.readPendingPayment();
+    if (pending && pending.fingerprint === fingerprint) {
+      return pending.idempotencyKey;
+    }
+
+    const fresh: PendingPayment = { fingerprint, idempotencyKey: crypto.randomUUID() };
+    localStorage.setItem(this.PENDING_PAYMENT_KEY, JSON.stringify(fresh));
+    return fresh.idempotencyKey;
+  }
+
+  private readPendingPayment(): PendingPayment | null {
+    try {
+      return JSON.parse(localStorage.getItem(this.PENDING_PAYMENT_KEY) ?? 'null');
+    } catch {
+      return null;
+    }
+  }
+
+  private handlePaymentError(error: unknown, cartItems: CartItem[]): PlaceOrderResult {
+    if (error instanceof HttpErrorResponse) {
+      if (error.status === 409) {
+        // Cada error viene como "1: Laptop Dell XPS 13".
+        const ids: string[] = (error.error?.errors ?? []).map((e: string) => e.split(':')[0].trim());
+        const duplicates = cartItems.filter(item => ids.includes(item.product.id));
+        localStorage.removeItem(this.PENDING_PAYMENT_KEY);
+        return { ok: false, reason: 'PRODUCTOS_YA_COMPRADOS', duplicates };
+      }
+      if (error.status === 402) {
+        localStorage.removeItem(this.PENDING_PAYMENT_KEY);
+        return { ok: false, reason: 'PAGO_RECHAZADO' };
+      }
+      if (error.status === 401) {
+        return { ok: false, reason: 'SESION_EXPIRADA' };
+      }
+      if (error.status === 400 || error.status === 422) {
+        localStorage.removeItem(this.PENDING_PAYMENT_KEY);
+      }
+      // En errores de red o 5xx la clave se conserva para el reintento.
+    }
+    console.error('Error durante el pago:', error);
+    return { ok: false, reason: 'ERROR' };
+  }
+
+  private addOrder(order: Order): void {
+    const others = this.ordersSubject.value.filter(o => o.id !== order.id);
+    this.ordersSubject.next([order, ...others]);
+  }
+
+  private toOrder(dto: OrderApiDto): Order {
+    const createdAt = new Date(dto.createdAtUtc);
+    const tracking = dto.tracking ?? {
+      status: 'confirmed' as const,
+      estimatedDeliveryUtc: dto.createdAtUtc,
+      steps: [{ status: 'confirmed' as const, atUtc: dto.createdAtUtc, completed: true }]
+    };
+    return {
+      id: dto.id,
+      orderNumber: dto.orderNumber,
+      userId: '',
+      items: dto.items.map(item => ({
+        id: String(item.productId),
+        name: item.name,
+        price: item.unitPrice,
         quantity: item.quantity,
-        imageUrl: item.product.imageUrl || '',
-        subtotal: item.product.price * item.quantity
+        imageUrl: item.imageUrl ?? '',
+        subtotal: item.subtotal
       })),
-      subtotal: subtotal,
-      tax: tax,
-      total: total,
-      status: 'completed',
-      createdAt: new Date(),
-      orderDate: new Date().toLocaleDateString('es-PE', {
+      subtotal: dto.subtotal,
+      tax: dto.tax,
+      total: dto.total,
+      status: tracking.status,
+      steps: tracking.steps.map(step => ({ status: step.status, at: new Date(step.atUtc), completed: step.completed })),
+      estimatedDelivery: new Date(tracking.estimatedDeliveryUtc),
+      paymentMethod: dto.paymentMethod,
+      cardBrand: dto.cardBrand ?? undefined,
+      cardLast4: dto.cardLast4 ?? undefined,
+      paymentStatus: dto.paymentStatus,
+      createdAt,
+      orderDate: createdAt.toLocaleDateString('es-PE', {
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -48,154 +215,5 @@ export class OrderService {
         minute: '2-digit'
       })
     };
-
-    return order;
-  }
-
-  /**
-   * Guarda una orden y la persiste en localStorage
-   */
-  saveOrder(order: Order): void {
-    const existingOrders = this.ordersSubject.value;
-    const updatedOrders = [order, ...existingOrders];
-    this.ordersSubject.next(updatedOrders);
-    this.saveOrdersToStorage(updatedOrders);
-  }
-
-  /**
-   * Obtiene todas las órdenes del usuario actual
-   */
-  getUserOrders(): Observable<Order[]> {
-    return this.orders$;
-  }
-
-  /**
-   * Obtiene una orden por su ID
-   */
-  getOrderById(orderId: string): Order | undefined {
-    return this.ordersSubject.value.find(order => order.id === orderId);
-  }
-
-  /**
-   * Obtiene el total de órdenes completadas
-   */
-  getTotalOrders(): number {
-    return this.ordersSubject.value.filter(order => order.status === 'completed').length;
-  }
-
-  /**
-   * Obtiene el total gastado en todas las órdenes
-   */
-  getTotalSpent(): number {
-    return this.ordersSubject.value
-      .filter(order => order.status === 'completed')
-      .reduce((sum, order) => sum + order.total, 0);
-  }
-
-  /**
-   * Verifica si un producto está en alguna orden completada
-   */
-  isProductPurchased(productId: string): boolean {
-    return this.ordersSubject.value.some(order =>
-      order.status === 'completed' &&
-      order.items.some(item => item.id === productId)
-    );
-  }
-
-  /**
-   * Obtiene todas las órdenes en las que aparece un producto específico
-   */
-  getOrdersWithProduct(productId: string): Order[] {
-    return this.ordersSubject.value.filter(order =>
-      order.items.some(item => item.id === productId)
-    );
-  }
-
-  /**
-   * Cancela una orden
-   */
-  cancelOrder(orderId: string): void {
-    const orders = this.ordersSubject.value.map(order =>
-      order.id === orderId ? { ...order, status: 'cancelled' as const } : order
-    );
-    this.ordersSubject.next(orders);
-    this.saveOrdersToStorage(orders);
-  }
-
-  /**
-   * Calcula el subtotal del carrito
-   */
-  private calculateSubtotal(cartItems: CartItem[]): number {
-    return cartItems.reduce((sum, item) => sum + (item.product.price * item.quantity), 0);
-  }
-
-  /**
-   * Obtiene el ID del usuario actual
-   */
-  private getCurrentUserId(): string {
-    // Intenta obtener el usuario del token o del localStorage
-    const user = localStorage.getItem('currentUser');
-    if (user) {
-      try {
-        return JSON.parse(user).id || 'anonymous';
-      } catch {
-        return 'anonymous';
-      }
-    }
-    return 'anonymous';
-  }
-
-  /**
-   * Genera un ID único para la orden
-   */
-  private generateOrderId(): string {
-    return `order_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-  }
-
-  /**
-   * Genera un número de orden legible para el usuario
-   */
-  private generateOrderNumber(): string {
-    const timestamp = Date.now();
-    const random = Math.floor(Math.random() * 10000);
-    return `ORD-${timestamp}-${random}`.slice(-12);
-  }
-
-  /**
-   * Guarda las órdenes en localStorage
-   */
-  private saveOrdersToStorage(orders: Order[]): void {
-    try {
-      localStorage.setItem(this.STORAGE_KEY, JSON.stringify(orders));
-    } catch (error) {
-      console.error('Error saving orders to storage:', error);
-    }
-  }
-
-  /**
-   * Carga las órdenes desde localStorage
-   */
-  private loadOrdersFromStorage(): void {
-    try {
-      const storedOrders = localStorage.getItem(this.STORAGE_KEY);
-      if (storedOrders) {
-        const orders = JSON.parse(storedOrders).map((order: any) => ({
-          ...order,
-          createdAt: new Date(order.createdAt)
-        }));
-        this.ordersSubject.next(orders);
-      }
-    } catch (error) {
-      console.error('Error loading orders from storage:', error);
-      this.ordersSubject.next([]);
-    }
-  }
-
-  /**
-   * Limpia todas las órdenes (solo para demo/debug)
-   */
-  clearAllOrders(): void {
-    this.ordersSubject.next([]);
-    localStorage.removeItem(this.STORAGE_KEY);
   }
 }

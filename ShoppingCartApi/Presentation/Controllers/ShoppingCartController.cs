@@ -21,6 +21,7 @@ namespace ShoppingCartApi.Presentation.Controllers
     {
         private readonly IMediator _mediator;
 
+        // Sin try/catch: las excepciones las convierte en respuestas ExceptionHandlingMiddleware
         public ShoppingCartController(IMediator mediator)
         {
             _mediator = mediator;
@@ -37,32 +38,18 @@ namespace ShoppingCartApi.Presentation.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> GetShoppingCart()
         {
-            try
-            {
-                var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
-                if (validationResult != null) return validationResult;
+            var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
+            if (validationResult != null) return validationResult;
 
-                var userId = AuthenticationHelper.GetUserId(User);
-                var query = new GetShoppingCartQuery { UserId = userId };
-                var cart = await _mediator.Send(query);
+            var userId = AuthenticationHelper.GetUserId(User);
+            var query = new GetShoppingCartQuery { UserId = userId };
+            var cart = await _mediator.Send(query);
 
-                return Ok(ApiResponse<object>.SuccessResponse(
-                    cart,
-                    "Shopping cart retrieved successfully",
-                    StatusCodes.Status200OK
-                ));
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(
-                    StatusCodes.Status500InternalServerError,
-                    ApiResponse.ErrorResponse(
-                        "An error occurred while retrieving the shopping cart",
-                        StatusCodes.Status500InternalServerError,
-                        new List<string> { ex.Message }
-                    )
-                );
-            }
+            return Ok(ApiResponse<object>.SuccessResponse(
+                cart,
+                "Shopping cart retrieved successfully",
+                StatusCodes.Status200OK
+            ));
         }
 
         /// <summary>Agrega producto al carrito del usuario autenticado</summary>
@@ -81,35 +68,23 @@ namespace ShoppingCartApi.Presentation.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> AddProductToCart([FromBody] AddProductToCartCommand command)
         {
-            try
-            {
-                var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
-                if (validationResult != null) return validationResult;
+            var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
+            if (validationResult != null) return validationResult;
 
-                // TODO: Obtener CartId del usuario autenticado
-                // Por ahora, el comando ya viene con CartId
-                
-                await _mediator.Send(command);
+            // Cada usuario tiene un solo carrito, identificado por su ID del token.
+            // Se ignora el cartId que mande el cliente: así nadie puede tocar el carrito de otro.
+            command.CartId = AuthenticationHelper.GetUserId(User);
 
-                return StatusCode(
-                    StatusCodes.Status201Created,
-                    ApiResponse.SuccessResponse(
-                        "Product added to shopping cart successfully",
-                        StatusCodes.Status201Created
-                    )
-                );
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(
-                    StatusCodes.Status500InternalServerError,
-                    ApiResponse.ErrorResponse(
-                        "An error occurred while adding the product to the shopping cart",
-                        StatusCodes.Status500InternalServerError,
-                        new List<string> { ex.Message }
-                    )
-                );
-            }
+            
+            await _mediator.Send(command);
+
+            return StatusCode(
+                StatusCodes.Status201Created,
+                ApiResponse.SuccessResponse(
+                    "Product added to shopping cart successfully",
+                    StatusCodes.Status201Created
+                )
+            );
         }
 
         /// <summary>Actualiza la cantidad de un producto en el carrito</summary>
@@ -129,30 +104,16 @@ namespace ShoppingCartApi.Presentation.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> UpdateProductQuantity(int productId, [FromBody] UpdateProductQuantityCommand command)
         {
-            try
-            {
-                var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
-                if (validationResult != null) return validationResult;
+            var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
+            if (validationResult != null) return validationResult;
 
-                // TODO: Obtener CartId del usuario autenticado
-                // Por ahora, el comando ya viene con CartId y ProductId
-                command.ProductId = productId;
+            // El carrito sale del token, nunca del body (ver AddProductToCart)
+            command.CartId = AuthenticationHelper.GetUserId(User);
+            command.ProductId = productId;
 
-                await _mediator.Send(command);
+            await _mediator.Send(command);
 
-                return NoContent();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(
-                    StatusCodes.Status500InternalServerError,
-                    ApiResponse.ErrorResponse(
-                        "An error occurred while updating the product quantity",
-                        StatusCodes.Status500InternalServerError,
-                        new List<string> { ex.Message }
-                    )
-                );
-            }
+            return NoContent();
         }
 
         /// <summary>Elimina un producto del carrito del usuario</summary>
@@ -169,29 +130,15 @@ namespace ShoppingCartApi.Presentation.Controllers
         [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status500InternalServerError)]
         public async Task<IActionResult> RemoveProductFromCart(int productId)
         {
-            try
-            {
-                var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
-                if (validationResult != null) return validationResult;
+            var validationResult = AuthenticationHelper.ValidateUserAuthentication(this, User);
+            if (validationResult != null) return validationResult;
 
-                var userId = AuthenticationHelper.GetUserId(User);
-                var command = new RemoveProductFromCartCommand { UserId = userId, ProductId = productId };
+            var userId = AuthenticationHelper.GetUserId(User);
+            var command = new RemoveProductFromCartCommand { UserId = userId, ProductId = productId };
 
-                await _mediator.Send(command);
+            await _mediator.Send(command);
 
-                return NoContent();
-            }
-            catch (Exception ex)
-            {
-                return StatusCode(
-                    StatusCodes.Status500InternalServerError,
-                    ApiResponse.ErrorResponse(
-                        "An error occurred while removing the product from the shopping cart",
-                        StatusCodes.Status500InternalServerError,
-                        new List<string> { ex.Message }
-                    )
-                );
-            }
+            return NoContent();
         }
     }
 }

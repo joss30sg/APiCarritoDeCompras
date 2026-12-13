@@ -22,7 +22,7 @@ namespace ShoppingCartApi.Application.UseCases.UpdateProductQuantity
 
             if (shoppingCart == null)
             {
-                throw new Exception($"Shopping cart with ID {request.CartId} not found.");
+                throw new NotFoundException($"Shopping cart with ID {request.CartId} not found.");
             }
 
             shoppingCart.UpdateItemQuantity(request.ProductId, request.Quantity);

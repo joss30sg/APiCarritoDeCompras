@@ -1,52 +1,29 @@
-# ================================================
-# CARPETAS DEL PROYECTO (ignorar contenido compilado)
-# ================================================
-
-# Backend (.NET Core)
-Backend/bin/
-Backend/obj/
-Backend/**/bin/
-Backend/**/obj/
-Backend/**/Debug/
-Backend/**/Release/
-
-# Frontend (Angular)
-Frontend/node_modules/
-Frontend/dist/
-Frontend/**/.angular/
-Frontend/**/.angular/cache/
-Frontend/**/dist/
-
-# Tests
-Test/bin/
-Test/obj/
-Test/**/bin/
-Test/**/obj/
-Test/TestResults/
-Test/coverage/
+# Único .gitignore del repositorio (API .NET, pruebas y frontend Angular)
 
 # ================================================
-# VISUAL STUDIO AND IDE
+# 🔐 SECRETOS - NUNCA COMITEAR ESTOS ARCHIVOS
 # ================================================
 
-.vs/
-.vscode/
-.idea/
-.idea_modules/
-*.suo
-*.user
-*.userosscache
-*.sln.docstates
-*.sln.DotSettings
-*.swp
-*.swo
-*~
+.env
+.env.local
+.env.*.local
+.env.secrets
+secrets.json
+appsettings.Secrets.json
+.secrets/
+user-secrets/
+*.pem
+*.key
+*.pfx
+*.p12
 
-# Rider
-.idea/
+# Solo se versionan appsettings.json, Development y Production (sin claves)
+appsettings.*.json
+!appsettings.Development.json
+!appsettings.Production.json
 
 # ================================================
-# BUILD RESULTS
+# .NET: COMPILACIÓN Y PAQUETES
 # ================================================
 
 bin/
@@ -58,97 +35,90 @@ out/
 *.exe
 *.pdb
 *.cache
-*.log
-*.lock
-
-# ================================================
-# TEST RESULTS AND COVERAGE
-# ================================================
-
-TestResults/
-coverage/
-coverage-report/
-**/TestResults/
-*.coverage
-*.coveragexml
-*.cobertura.xml
-*.trx
-coverage.cobertura.xml
-Opendb.log
-Opendb.log.log.lock
-
-# ================================================
-# NUGET PACKAGES
-# ================================================
-
 *.nupkg
 *.snupkg
 packages/
-!.nuget/
 .nuget/
-
-# ================================================
-# CONFIGURATION FILES
-# ================================================
-
 *.csproj.user
 *.pubxml
 *.publishproj
 *.publish.xml
 
 # ================================================
-# SYSTEM FILES
+# PRUEBAS Y COBERTURA
+# ================================================
+
+TestResults/
+coverage/
+coverage-report/
+*.coverage
+*.coveragexml
+*.cobertura.xml
+*.trx
+
+# Playwright (E2E)
+Frontend/ShoppingCartUI/playwright-report/
+Frontend/ShoppingCartUI/test-results/
+Frontend/ShoppingCartUI/blob-report/
+
+# ================================================
+# ANGULAR / NODE
+# ================================================
+
+node_modules/
+dist/
+.angular/
+Frontend/ShoppingCartUI/out-tsc/
+Frontend/ShoppingCartUI/bazel-out/
+Frontend/ShoppingCartUI/typings/
+.sass-cache/
+npm-debug.log
+yarn-error.log
+testem.log
+libpeerconnection.log
+connect.lock
+yarn.lock
+
+# El lock del frontend sí se versiona: el CI y Docker instalan con "npm ci"
+package-lock.json
+!Frontend/ShoppingCartUI/package-lock.json
+
+# ================================================
+# EDITORES E IDE
+# ================================================
+
+.vs/
+.vscode/
+.idea/
+.idea_modules/
+.project
+.classpath
+.c9/
+.settings/
+.history/
+*.launch
+*.sublime-workspace
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.sln.DotSettings
+*.swp
+*.swo
+*~
+
+# Archivos que genera la extensión de modernización de VS Code
+.github/modernize/
+
+# ================================================
+# SISTEMA Y TEMPORALES
 # ================================================
 
 Thumbs.db
 .DS_Store
 desktop.ini
-
-# ================================================
-# ENVIRONMENT AND TEMPORARY FILES
-# ================================================
-
-.env
-.env.local
-.env.*.local
+*.log
+*.lock
 *.tmp
 *.bak
-appsettings.*.json
-!appsettings.Development.json
-!appsettings.Production.json
-
-# ================================================
-# 🔐 SECRETS - NUNCA COMITEAR ESTOS ARCHIVOS
-# ================================================
-
-secrets.json
-appsettings.Secrets.json
-.secrets/
-*.pem
-*.key
-*.pfx
-*.p12
-.env.secrets
-user-secrets/
-
-# ================================================
-# ANGULAR / NODE DEPENDENCIES
-# ================================================
-
-node_modules/
-npm-debug.log
-yarn-error.log
-package-lock.json
-yarn.lock
 /tmp/
-.angular/
-.angular/cache/
-
-# ================================================
-# CARPETAS ORIGINALES (mantener vacías o eliminar)
-# ================================================
-
-ShoppingCartApi/bin/
-ShoppingCartApi/obj/
-ShoppingCartUI/node_modules/
-ShoppingCartUI/dist/

@@ -1,0 +1,140 @@
+<section class="payment" aria-labelledby="payment-title">
+  <h3 id="payment-title">Forma de pago</h3>
+
+  <div class="methods" role="radiogroup" aria-label="Forma de pago">
+    <button type="button" role="radio" class="method" [class.active]="method === 'card'" [attr.aria-checked]="method === 'card'" (click)="selectMethod('card')" [disabled]="disabled">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+      Tarjeta
+    </button>
+    <button type="button" role="radio" class="method" [class.active]="method === 'yape'" [attr.aria-checked]="method === 'yape'" (click)="selectMethod('yape')" [disabled]="disabled">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>
+      Yape / Plin
+    </button>
+    <button type="button" role="radio" class="method" [class.active]="method === 'cash_on_delivery'" [attr.aria-checked]="method === 'cash_on_delivery'" (click)="selectMethod('cash_on_delivery')" [disabled]="disabled">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/></svg>
+      Contra entrega
+    </button>
+  </div>
+
+  @if (method === 'card') {
+    <div class="demo-note" role="note">
+      <strong>Tienda de demostración:</strong> no se cobra nada y solo se aceptan estas tarjetas de prueba. Toca una para usarla:
+      <ul class="test-cards">
+        @for (card of testCards; track card.number) {
+          <li>
+            <button type="button" class="test-card" (click)="useTestCard(card.number)" [disabled]="disabled">{{ card.display }}</button>
+            <span class="test-card-result" [class.declined]="!card.approved">{{ card.label }} · {{ card.approved ? 'aprobada' : 'rechazada' }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+
+    <div class="field">
+      <label for="card-number">Número de tarjeta</label>
+      <div class="input-wrap" [class.invalid]="touched.number && numberError">
+        <input
+          id="card-number"
+          inputmode="numeric"
+          autocomplete="off"
+          placeholder="1234 5678 9012 3456"
+          [ngModel]="cardNumber"
+          (ngModelChange)="onNumberInput($event)"
+          (blur)="touched.number = true"
+          [disabled]="disabled"
+          [attr.aria-invalid]="touched.number && !!numberError"
+          aria-describedby="card-number-error">
+        @if (brand) {
+          <span class="brand" [attr.data-brand]="brand">{{ brandLabels[brand] }}</span>
+        }
+      </div>
+      @if (touched.number && numberError) {
+        <p class="error" id="card-number-error">{{ numberError }}</p>
+      }
+    </div>
+
+    <div class="field">
+      <label for="card-name">Nombre del titular</label>
+      <div class="input-wrap" [class.invalid]="touched.name && nameError">
+        <input
+          id="card-name"
+          autocomplete="off"
+          placeholder="Como aparece en la tarjeta"
+          [ngModel]="cardName"
+          (ngModelChange)="onNameInput($event)"
+          (blur)="touched.name = true"
+          [disabled]="disabled">
+      </div>
+      @if (touched.name && nameError) {
+        <p class="error">{{ nameError }}</p>
+      }
+    </div>
+
+    <div class="row">
+      <div class="field">
+        <label for="card-expiry">Vencimiento</label>
+        <div class="input-wrap" [class.invalid]="touched.expiry && expiryError">
+          <input
+            id="card-expiry"
+            inputmode="numeric"
+            autocomplete="off"
+            placeholder="MM/AA"
+            maxlength="5"
+            [ngModel]="expiry"
+            (ngModelChange)="onExpiryInput($event)"
+            (blur)="touched.expiry = true"
+            [disabled]="disabled">
+        </div>
+        @if (touched.expiry && expiryError) {
+          <p class="error">{{ expiryError }}</p>
+        }
+      </div>
+      <div class="field">
+        <label for="card-cvv">CVV</label>
+        <div class="input-wrap" [class.invalid]="touched.cvv && cvvError">
+          <input
+            id="card-cvv"
+            type="password"
+            inputmode="numeric"
+            autocomplete="off"
+            [placeholder]="cvvMaxLength === 4 ? '1234' : '123'"
+            [attr.maxlength]="cvvMaxLength"
+            [ngModel]="cvv"
+            (ngModelChange)="onCvvInput($event)"
+            (blur)="touched.cvv = true"
+            [disabled]="disabled">
+        </div>
+        @if (touched.cvv && cvvError) {
+          <p class="error">{{ cvvError }}</p>
+        }
+      </div>
+    </div>
+
+    <p class="secure">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      El número completo y el CVV no salen de tu navegador: solo se envían la marca y los últimos 4 dígitos.
+    </p>
+  }
+
+  @if (method === 'yape') {
+    <div class="panel">
+      <svg class="qr" viewBox="0 0 29 29" aria-label="Código QR de ejemplo">
+        <path d="M0 0h7v7H0zM22 0h7v7h-7zM0 22h7v7H0z" class="qr-frame"/>
+        <path d="M2 2h3v3H2zM24 2h3v3h-3zM2 24h3v3H2zM9 1h2v2H9zM13 2h2v3h-2zM9 5h3v2H9zM16 1h2v2h-2zM18 4h2v3h-2zM9 9h2v2H9zM12 9h3v2h-3zM17 9h2v3h-2zM21 9h3v2h-3zM25 10h3v2h-3zM1 9h3v2H1zM5 10h2v3H5zM2 13h3v2H2zM9 13h2v3H9zM13 12h2v2h-2zM16 14h3v2h-3zM21 13h2v3h-2zM24 14h4v2h-4zM12 16h3v3h-3zM9 18h2v2H9zM17 18h3v2h-3zM22 17h2v3h-2zM25 18h3v2h-3zM9 22h3v2H9zM13 21h2v3h-2zM16 22h3v2h-3zM20 21h2v2h-2zM23 22h2v3h-2zM26 23h2v2h-2zM9 26h2v2H9zM12 25h3v3h-3zM17 25h2v3h-2zM20 26h3v2h-3zM25 26h3v2h-3z" class="qr-dots"/>
+      </svg>
+      <div>
+        <p class="panel-title">Paga con Yape o Plin</p>
+        <p class="panel-text">Escanea el código desde tu app. En este demo el pago se confirma al presionar "Pagar ahora".</p>
+      </div>
+    </div>
+  }
+
+  @if (method === 'cash_on_delivery') {
+    <div class="panel">
+      <svg class="panel-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg>
+      <div>
+        <p class="panel-title">Pagas al recibir tu pedido</p>
+        <p class="panel-text">En efectivo o con tarjeta al repartidor. La orden queda "pendiente de pago" hasta la entrega.</p>
+      </div>
+    </div>
+  }
+</section>

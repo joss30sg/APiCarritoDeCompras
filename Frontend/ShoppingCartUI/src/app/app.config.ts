@@ -1,54 +1,16 @@
-import { ApplicationConfig } from '@angular/core';
+import { ApplicationConfig, provideZonelessChangeDetection } from '@angular/core';
 import { provideRouter } from '@angular/router';
-import { provideHttpClient, HTTP_INTERCEPTORS } from '@angular/common/http';
-import { provideStore } from '@ngrx/store';
-import { provideEffects } from '@ngrx/effects';
-import { provideStoreDevtools } from '@ngrx/store-devtools';
-import { environment } from '../environments/environment';
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
 
 import { routes } from './app.routes';
-import { JwtInterceptor } from './infrastructure/interceptors/jwt.interceptor';
-import { authReducer, AuthEffects } from './store/auth';
+import { authInterceptor } from './infrastructure/interceptors/auth.interceptor';
 
-/**
- * Application Configuration
- * Configuración de la aplicación Angular con dependencias inyectadas
- * 
- * NOTA: Requires @ngrx packages:
- * npm install @ngrx/store @ngrx/effects @ngrx/store-devtools @ngrx/schematics --save
- */
 export const appConfig: ApplicationConfig = {
   providers: [
+    // Sin zone.js: Angular actualiza la vista con señales, eventos y markForCheck()
+    provideZonelessChangeDetection(),
     provideRouter(routes),
-    provideHttpClient(),
-    
-    // NgRx Store
-    provideStore(
-      { auth: authReducer },
-      {
-        runtimeChecks: {
-          strictStateImmutability: true,
-          strictActionImmutability: true,
-          strictStateSerializability: true,
-          strictActionSerializability: true,
-          strictActionWithinNgZone: true,
-          strictActionTypeUniqueness: true
-        }
-      }
-    ),
-    
-    // NgRx Effects
-    provideEffects([AuthEffects]),
-    
-    // NgRx Store Devtools (solo en development)
-    provideStoreDevtools({ maxAge: 25, logOnly: environment.production }),
-    
-    // HTTP Interceptor para JWT
-    {
-      provide: HTTP_INTERCEPTORS,
-      useClass: JwtInterceptor,
-      multi: true
-    }
+    // El interceptor agrega el token JWT y maneja la sesión vencida (401)
+    provideHttpClient(withInterceptors([authInterceptor]))
   ]
 };
-

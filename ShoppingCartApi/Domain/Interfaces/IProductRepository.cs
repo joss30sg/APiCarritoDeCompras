@@ -8,5 +8,8 @@ namespace ShoppingCartApi.Domain.Interfaces
     {
         Task<Product?> GetByIdAsync(int id);
         Task<IEnumerable<Product>> GetAllAsync();
+
+        // Resta unidades vendidas. Quien llama ya validó que hay stock suficiente.
+        Task DecreaseStockAsync(int productId, int quantity);
     }
 }

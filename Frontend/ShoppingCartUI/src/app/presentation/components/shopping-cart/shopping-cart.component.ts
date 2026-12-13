@@ -1,173 +1,237 @@
-import { Component, OnInit, OnDestroy } from '@angular/core';
-
-import { FormsModule } from '@angular/forms';
+import { ChangeDetectorRef, Component, ElementRef, OnInit, OnDestroy, ViewChild } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { takeUntil } from 'rxjs/operators';
 import { ProductService } from '../../../application/services/product.service';
+import { CartService } from '../../../application/services/cart.service';
 import { OrderService } from '../../../application/services/order.service';
 import { CartItem } from '../../../shared/models/product.model';
-import { Order } from '../../../shared/models/order.model';
+import { Order, PaymentSelection } from '../../../shared/models/order.model';
+import { PaymentFormComponent } from '../payment-form/payment-form.component';
+import { paymentLabel } from '../../../shared/utils/payment.utils';
+import { friendlyTime } from '../../../shared/utils/tracking.utils';
+
+interface RemovedItem {
+  item: CartItem;
+  index: number;
+}
 
 @Component({
   selector: 'app-shopping-cart',
   standalone: true,
-  imports: [FormsModule],
+  imports: [PaymentFormComponent],
   templateUrl: './shopping-cart.component.html',
   styleUrls: ['./shopping-cart.component.scss']
 })
 export class ShoppingCartComponent implements OnInit, OnDestroy {
   cartItems: CartItem[] = [];
-  subtotal: number = 0;
-  taxAmount: number = 0;
-  totalPrice: number = 0;
-  showOrderConfirmation: boolean = false;
-  lastOrder: Order | null = null;
-  isProcessing: boolean = false;
-  showDuplicatePurchaseModal: boolean = false;
-  duplicateProducts: { name: string; productId: string }[] = [];
+  subtotal = 0;
+  taxAmount = 0;
+  totalPrice = 0;
 
+  isProcessing = false;
+
+  purchasedItems: CartItem[] = [];
+  outOfStockItems: CartItem[] = [];
+
+  errorMessage = '';
+
+  lastRemoved: RemovedItem | null = null;
+
+  showClearConfirm = false;
+
+  // Forma de pago lista para enviar (null si falta completar la tarjeta)
+  payment: PaymentSelection | null = null;
+  @ViewChild(PaymentFormComponent) paymentForm?: PaymentFormComponent;
+  @ViewChild(PaymentFormComponent, { read: ElementRef }) paymentFormEl?: ElementRef<HTMLElement>;
+  showOrderConfirmation = false;
+  lastOrder: Order | null = null;
+
+  private undoTimer?: ReturnType<typeof setTimeout>;
   private destroy$ = new Subject<void>();
 
   constructor(
     private productService: ProductService,
+    private cartService: CartService,
     private orderService: OrderService,
-    private router: Router
+    private router: Router,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
-    this.productService.cart$
+    this.cartService.cart$
       .pipe(takeUntil(this.destroy$))
-      .subscribe((items: CartItem[]) => {
+      .subscribe(items => {
         this.cartItems = items;
         this.updatePrices();
+        this.purchasedItems = items.filter(item => this.isPurchased(item));
+        this.outOfStockItems = items.filter(item => item.product.quantity <= 0);
+        this.cdr.markForCheck();
       });
+
+    // Trae precio y stock actuales: si algo se agotó desde que se agregó, se marca
+    this.productService.loadProducts().pipe(takeUntil(this.destroy$)).subscribe({ error: () => {} });
+
+    // Historial del usuario conectado para detectar productos ya comprados
+    this.orderService.loadOrders().pipe(takeUntil(this.destroy$)).subscribe({
+      next: () => {
+        this.purchasedItems = this.cartItems.filter(item => this.isPurchased(item));
+        this.cdr.markForCheck();
+      },
+      error: () => {}
+    });
   }
 
   ngOnDestroy(): void {
+    clearTimeout(this.undoTimer);
     this.destroy$.next();
     this.destroy$.complete();
   }
 
-  /**
-   * Actualiza los cálculos de precios
-   */
   private updatePrices(): void {
-    this.subtotal = this.productService.getTotalPrice();
+    this.subtotal = this.cartService.getTotalPrice();
     this.taxAmount = this.subtotal * 0.10; // 10% de impuesto
     this.totalPrice = this.subtotal + this.taxAmount;
   }
 
-  /**
-   * Obtiene el subtotal de un item específico
-   */
+  onPaymentChange(payment: PaymentSelection | null): void {
+    this.payment = payment;
+    if (payment) this.errorMessage = '';
+  }
+
+  readonly paymentLabel = paymentLabel;
+  readonly friendlyTime = friendlyTime;
+
+  get itemCount(): number {
+    return this.cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  }
+
   getItemSubtotal(item: CartItem): number {
     return item.product.price * item.quantity;
   }
 
-  /**
-   * Elimina un producto del carrito
-   */
-  removeFromCart(productId: string): void {
-    this.productService.removeFromCart(productId);
+  isPurchased(item: CartItem): boolean {
+    return this.orderService.isProductPurchased(item.product.id);
   }
 
-  /**
-   * Limpia todo el carrito
-   */
-  clearCart(): void {
-    if (confirm('⚠️ ¿Estás seguro de que deseas vaciar el carrito?\n\nEsta acción no se puede deshacer.')) {
-      this.productService.clearCart();
+  get canCheckout(): boolean {
+    return this.cartItems.length > 0 && this.purchasedItems.length === 0 && this.outOfStockItems.length === 0 && !this.isProcessing;
+  }
+
+  increaseQuantity(item: CartItem): void {
+    this.cartService.updateQuantity(item.product.id, item.quantity + 1);
+  }
+
+  decreaseQuantity(item: CartItem): void {
+    if (item.quantity > 1) {
+      this.cartService.updateQuantity(item.product.id, item.quantity - 1);
     }
   }
 
-  /**
-   * Procesa el checkout y crea una orden
-   */
-  checkout(): void {
-    if (this.cartItems.length === 0) {
-      alert('❌ El carrito está vacío.\n\nAgrega productos antes de proceder al pago.');
+  removeFromCart(item: CartItem): void {
+    const index = this.cartItems.findIndex(i => i.product.id === item.product.id);
+    this.cartService.removeFromCart(item.product.id);
+
+    this.lastRemoved = { item, index };
+    clearTimeout(this.undoTimer);
+    this.undoTimer = setTimeout(() => {
+      this.lastRemoved = null;
+      this.cdr.markForCheck();
+    }, 5000);
+  }
+
+  undoRemove(): void {
+    if (this.lastRemoved) {
+      this.cartService.restoreItem(this.lastRemoved.item, this.lastRemoved.index);
+      this.lastRemoved = null;
+      clearTimeout(this.undoTimer);
+    }
+  }
+
+  isOutOfStock(item: CartItem): boolean {
+    return item.product.quantity <= 0;
+  }
+
+  removeOutOfStockItems(): void {
+    this.outOfStockItems.forEach(item => this.cartService.removeFromCart(item.product.id));
+  }
+
+  removePurchasedItems(): void {
+    this.purchasedItems.forEach(item => this.cartService.removeFromCart(item.product.id));
+  }
+
+  askClearCart(): void {
+    this.showClearConfirm = true;
+  }
+
+  confirmClearCart(): void {
+    this.cartService.clearCart();
+    this.showClearConfirm = false;
+  }
+
+  cancelClearCart(): void {
+    this.showClearConfirm = false;
+  }
+
+  async checkout(): Promise<void> {
+    if (this.isProcessing) {
       return;
     }
 
-    // Validar que no se intente comprar productos que ya fueron comprados
-    const duplicates = this.cartItems.filter(item =>
-      this.orderService.isProductPurchased(item.product.id)
-    );
-
-    if (duplicates.length > 0) {
-      this.duplicateProducts = duplicates.map(item => ({
-        name: item.product.name,
-        productId: item.product.id
-      }));
-      this.showDuplicatePurchaseModal = true;
+    this.errorMessage = '';
+    if (!this.payment) {
+      this.paymentForm?.showErrors();
+      this.errorMessage = 'Completa los datos de tu tarjeta o elige otra forma de pago.';
+      this.paymentFormEl?.nativeElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
-
     this.isProcessing = true;
 
-    // Simular procesamiento de pago (en una app real, usarías Stripe, PayPal, etc.)
-    setTimeout(() => {
-      try {
-        // Crear y guardar la orden
-        const order = this.orderService.createOrder(this.cartItems);
-        this.orderService.saveOrder(order);
-        this.lastOrder = order;
+    const result = await this.orderService.placeOrder(this.cartItems, this.payment);
 
-        // Mostrar confirmación
-        this.showOrderConfirmation = true;
-        this.isProcessing = false;
+    this.isProcessing = false;
+    this.cdr.markForCheck();
 
-        // Limpiar carrito después de 2 segundos
-        setTimeout(() => {
-          this.productService.clearCart();
-        }, 500);
+    if (result.ok) {
+      this.lastOrder = result.order;
+      this.showOrderConfirmation = true;
+      this.cartService.clearCart();
+      this.paymentForm?.reset();
+      return;
+    }
 
-      } catch (error) {
-        console.error('Error durante el checkout:', error);
-        alert('❌ Ocurrió un error durante el pago. Por favor, intenta nuevamente.');
-        this.isProcessing = false;
-      }
-    }, 1500);
+    switch (result.reason) {
+      case 'PRODUCTOS_YA_COMPRADOS':
+        this.purchasedItems = result.duplicates ?? [];
+        this.errorMessage = 'Algunos productos ya los compraste antes. Quítalos para continuar.';
+        break;
+      case 'PAGO_EN_CURSO':
+        this.errorMessage = 'Ya hay un pago en proceso. Espera a que termine.';
+        break;
+      case 'CARRITO_VACIO':
+        this.errorMessage = 'Tu carrito está vacío.';
+        break;
+      case 'PAGO_RECHAZADO':
+        this.errorMessage = 'Tu tarjeta fue rechazada. No se hizo ningún cobro; prueba con otra tarjeta u otra forma de pago.';
+        break;
+      case 'SESION_EXPIRADA':
+        this.errorMessage = 'Tu sesión expiró. Vuelve a iniciar sesión para pagar.';
+        break;
+      default:
+        this.errorMessage = 'No se pudo completar el pago. Puedes reintentar con seguridad: no se cobrará dos veces.';
+    }
   }
 
-  /**
-   * Cierra el modal de compra duplicada
-   */
-  closeDuplicatePurchaseModal(): void {
-    this.showDuplicatePurchaseModal = false;
-    this.duplicateProducts = [];
-  }
-
-  /**
-   * Elimina los productos duplicados del carrito
-   */
-  removeDuplicateProducts(): void {
-    this.duplicateProducts.forEach(product => {
-      this.productService.removeFromCart(product.productId);
-    });
-    this.closeDuplicatePurchaseModal();
-  }
-
-  /**
-   * Cierra la confirmación de orden y regresa a productos
-   */
   closeOrderConfirmation(): void {
     this.showOrderConfirmation = false;
     this.lastOrder = null;
     this.continueShopping();
   }
 
-  /**
-   * Abre el historial de órdenes
-   */
   viewOrderHistory(): void {
     this.router.navigate(['/order-history']);
   }
 
-  /**
-   * Regresa a la página de productos
-   */
   continueShopping(): void {
     this.router.navigate(['/']);
   }

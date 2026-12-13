@@ -71,17 +71,15 @@ namespace ShoppingCartApi.Tests
         }
 
         [Fact]
-        public async Task AddProductToCart_Returns500_WhenMediatorThrowsException()
+        public async Task AddProductToCart_LetsUnexpectedErrorsReachTheMiddleware()
         {
             var command = new AddProductToCartCommand { CartId = 1, ProductId = 101, Quantity = 1 };
             _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new Exception("Validation failed"));
 
-            var result = await _controller.AddProductToCart(command);
+            var act = () => _controller.AddProductToCart(command);
 
-            var body = ErrorBody(result, StatusCodes.Status500InternalServerError);
-            body.Success.Should().BeFalse();
-            body.Errors.Should().Contain("Validation failed");
+            await act.Should().ThrowAsync<Exception>();
         }
 
         [Fact]
@@ -111,15 +109,15 @@ namespace ShoppingCartApi.Tests
         }
 
         [Fact]
-        public async Task UpdateProductQuantity_Returns500_WhenMediatorThrowsException()
+        public async Task UpdateProductQuantity_LetsNotFoundReachTheMiddleware()
         {
             var command = new UpdateProductQuantityCommand { CartId = 1, Quantity = 5 };
             _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
-                .ThrowsAsync(new Exception("Cart not found"));
+                .ThrowsAsync(new ShoppingCartApi.Domain.Exceptions.NotFoundException("Cart not found"));
 
-            var result = await _controller.UpdateProductQuantity(101, command);
+            var act = () => _controller.UpdateProductQuantity(101, command);
 
-            ErrorBody(result, StatusCodes.Status500InternalServerError).Errors.Should().Contain("Cart not found");
+            await act.Should().ThrowAsync<ShoppingCartApi.Domain.Exceptions.NotFoundException>();
         }
 
         [Fact]
@@ -174,6 +172,42 @@ namespace ShoppingCartApi.Tests
             ErrorBody(result, StatusCodes.Status401Unauthorized).Message
                 .Should().Be("User authentication failed or invalid token");
             _mockMediator.Verify(m => m.Send(It.IsAny<GetShoppingCartQuery>(), It.IsAny<CancellationToken>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task AddProductToCart_LetsOutOfStockReachTheMiddleware()
+        {
+            var command = new AddProductToCartCommand { CartId = 1, ProductId = 21, Quantity = 1 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>()))
+                .ThrowsAsync(new ShoppingCartApi.Domain.Exceptions.ValidationException(new[] { "Nintendo Switch OLED is out of stock." }));
+
+            var act = () => _controller.AddProductToCart(command);
+
+            await act.Should().ThrowAsync<ShoppingCartApi.Domain.Exceptions.ValidationException>();
+        }
+
+        [Fact]
+        public async Task AddProductToCart_UsesCartOfAuthenticatedUser_NotTheOneInTheBody()
+        {
+            // El usuario 1 intenta escribir en el carrito 999 (de otra persona)
+            var command = new AddProductToCartCommand { CartId = 999, ProductId = 1, Quantity = 1 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+
+            await _controller.AddProductToCart(command);
+
+            _mockMediator.Verify(m => m.Send(It.Is<AddProductToCartCommand>(c => c.CartId == 1), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateProductQuantity_UsesCartOfAuthenticatedUser_NotTheOneInTheBody()
+        {
+            var command = new UpdateProductQuantityCommand { CartId = 999, Quantity = 2 };
+            _mockMediator.Setup(m => m.Send(command, It.IsAny<CancellationToken>())).ReturnsAsync(Unit.Value);
+
+            await _controller.UpdateProductQuantity(5, command);
+
+            command.CartId.Should().Be(1);
+            command.ProductId.Should().Be(5);
         }
     }
 }

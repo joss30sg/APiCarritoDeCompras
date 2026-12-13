@@ -31,7 +31,8 @@ namespace ShoppingCartApi.Tests
             {
                 Id = 1,
                 Name = "Test Product",
-                Price = 10.0m
+                Price = 10.0m,
+                Stock = 100
             };
 
             if (withAttributes)
@@ -504,6 +505,40 @@ namespace ShoppingCartApi.Tests
 
             // Assert
             _mockShoppingCartRepository.Verify(r => r.SaveAsync(It.IsAny<ShoppingCart>()), Times.Once);
+        }
+
+        [Theory]
+        [InlineData(0, 1)]   // agotado
+        [InlineData(5, 6)]   // pide más que el stock
+        [InlineData(5, 0)]   // cantidad cero
+        public async Task Handle_ShouldRejectQuantityTheStockCannotCover(int stock, int quantity)
+        {
+            var product = CreateSampleProduct(false);
+            product.Stock = stock;
+            var command = CreateAddProductToCartCommand(1, quantity, cartId: 1);
+            _mockShoppingCartRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(new ShoppingCart { Id = 1 });
+            _mockProductRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(product);
+
+            Func<Task> action = async () => await _handler.Handle(command, CancellationToken.None);
+
+            await action.Should().ThrowAsync<ShoppingCartApi.Domain.Exceptions.ValidationException>();
+            _mockShoppingCartRepository.Verify(r => r.SaveAsync(It.IsAny<ShoppingCart>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task Handle_ShouldCountUnitsAlreadyInCart_AgainstStock()
+        {
+            var product = CreateSampleProduct(false);
+            product.Stock = 3;
+            var cart = new ShoppingCart { Id = 1 };
+            cart.AddItem(product, 2);
+            var command = CreateAddProductToCartCommand(1, 2, cartId: 1);
+            _mockShoppingCartRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(cart);
+            _mockProductRepository.Setup(r => r.GetByIdAsync(1)).ReturnsAsync(product);
+
+            Func<Task> action = async () => await _handler.Handle(command, CancellationToken.None);
+
+            await action.Should().ThrowAsync<ShoppingCartApi.Domain.Exceptions.ValidationException>();
         }
     }
 }

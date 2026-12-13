@@ -53,6 +53,12 @@ namespace ShoppingCartApi.Domain.Entities
         /// </remarks>
         public string? ImageUrl { get; set; }
 
+        public string Description { get; set; } = string.Empty;
+        public string Category { get; set; } = string.Empty;
+
+        // Unidades disponibles. Una orden no puede pedir más que esto.
+        public int Stock { get; set; }
+
         /// <summary>
         /// Grupos de atributos del producto (talle, color, etc.)
         /// </summary>

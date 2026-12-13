@@ -1,0 +1,267 @@
+$ink: #111827;
+$muted: #6b7280;
+$line: #e5e7eb;
+$soft: #f9fafb;
+$accent: #10b981;
+$accent-dark: #047857;
+$danger: #b91c1c;
+
+:host {
+  display: block;
+}
+
+svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex-shrink: 0;
+}
+
+.payment {
+  border-top: 1px solid $line;
+  padding-top: 1.1rem;
+  margin-bottom: 1.25rem;
+
+  h3 {
+    margin: 0 0 0.75rem;
+    font-size: 1rem;
+  }
+}
+
+.methods {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.method {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.65rem 0.35rem;
+  border: 1px solid $line;
+  border-radius: 12px;
+  background: white;
+  color: $ink;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+
+  &:hover:not(:disabled) {
+    border-color: #9ca3af;
+  }
+
+  &.active {
+    border-color: $ink;
+    background: $soft;
+    box-shadow: inset 0 0 0 1px $ink;
+  }
+
+  &:focus-visible {
+    outline: 3px solid rgba($accent, 0.4);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.demo-note {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e3a8a;
+  border-radius: 10px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  margin-bottom: 0.9rem;
+}
+
+.test-cards {
+  list-style: none;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+}
+
+.test-card-result {
+  margin-left: auto;
+  text-align: right;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: #047857;
+
+  &.declined {
+    color: #b91c1c;
+  }
+}
+
+.test-card {
+  border: none;
+  background: white;
+  border-radius: 6px;
+  padding: 0.05rem 0.35rem;
+  font: inherit;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  color: #1d4ed8;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.field {
+  margin-bottom: 0.75rem;
+  min-width: 0;
+
+  label {
+    display: block;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 0.3rem;
+  }
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border: 1px solid $line;
+  border-radius: 10px;
+  background: white;
+  padding: 0 0.75rem;
+  transition: border-color 0.2s, box-shadow 0.2s;
+
+  &:focus-within {
+    border-color: $accent;
+    box-shadow: 0 0 0 3px rgba($accent, 0.15);
+  }
+
+  &.invalid {
+    border-color: #fca5a5;
+  }
+
+  input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: none;
+    padding: 0.65rem 0;
+    font: inherit;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+.brand {
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.15rem 0.45rem;
+  border-radius: 6px;
+  color: white;
+  background: #1a1f71;
+  white-space: nowrap;
+
+  &[data-brand='mastercard'] {
+    background: #eb001b;
+  }
+
+  &[data-brand='amex'] {
+    background: #2e77bc;
+  }
+}
+
+.error {
+  margin: 0.3rem 0 0;
+  font-size: 0.78rem;
+  color: $danger;
+}
+
+.secure {
+  display: flex;
+  gap: 0.45rem;
+  align-items: flex-start;
+  margin: 0.25rem 0 0;
+  font-size: 0.78rem;
+  color: $muted;
+
+  svg {
+    width: 15px;
+    height: 15px;
+    margin-top: 1px;
+    color: $accent-dark;
+  }
+}
+
+.panel {
+  display: flex;
+  gap: 0.9rem;
+  align-items: center;
+  background: $soft;
+  border: 1px solid $line;
+  border-radius: 12px;
+  padding: 0.9rem;
+}
+
+.qr {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  background: white;
+  padding: 6px;
+  border-radius: 8px;
+  stroke: none;
+
+  .qr-frame {
+    fill: none;
+    stroke: #6d28d9;
+    stroke-width: 2;
+  }
+
+  .qr-dots {
+    fill: #6d28d9;
+  }
+}
+
+.panel-icon {
+  width: 36px;
+  height: 36px;
+  color: $accent-dark;
+}
+
+.panel-title {
+  margin: 0 0 0.2rem;
+  font-weight: 600;
+}
+
+.panel-text {
+  margin: 0;
+  font-size: 0.85rem;
+  color: $muted;
+}

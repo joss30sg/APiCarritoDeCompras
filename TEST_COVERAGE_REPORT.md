@@ -1,295 +1,116 @@
-# 📊 Reporte de Pruebas Unitarias y Cobertura de Código
+# 📊 Reporte de pruebas y cobertura
 
-**Fecha de Generación:** 8 de Marzo de 2026  
-**Proyecto:** ShoppingCart API - ASP.NET Core 9 + Angular 20  
-**Framework de Testing:** xUnit + FluentAssertions + Moq  
-**Última Actualización:** Tests Arreglados - 64/70 Pasando (91.4%)
-
----
-
-## 📈 Resumen Ejecutivo
-
-| Métrica | Resultado | Estado |
-|---------|-----------|--------|
-| **Tests Totales** | 70 | ✅ |
-| **Tests Pasados** | 64 | ✅ (91.4%) |
-| **Tests Fallidos** | 6 | ⚠️ (8.6%) |
-| **Cobertura de Líneas** | 92.94% | ✅ Excelente |
-| **Cobertura de Ramas** | 82.14% | ✅ Muy Buena |
-| **Tiempo de Ejecución** | ~5 segundos | ✅ |
-
-**Conclusión General:** La aplicación tiene una **cobertura de código excepcional** (92.94% líneas). Se han arreglado **14 tests** implementando validaciones correctas y normalizando mensajes de error. Los 6 tests restantes son **pruebas de integración complejas** que requieren refactorización de configuración del servidor en memoria.
+**Fecha:** 22 de diciembre de 2026
+**Proyecto:** Carrito de compras: API ASP.NET Core (.NET 8, 9 y 10) + Angular 21
+**Herramientas:** xUnit, Moq, FluentAssertions y Coverlet (backend) · Vitest (frontend) · Playwright (E2E)
 
 ---
 
-## ✅ Tests Pasados (64/70) - Actualización de Cobertura
+## Resumen
 
-### Por Categoría
+| Suite | Pruebas | Resultado |
+|---|---|---|
+| Backend (xUnit), en .NET 8, 9 y 10 | 202 por framework | ✅ 202/202 en los tres |
+| Frontend unitarias (Vitest) | 53 | ✅ 53/53 |
+| End-to-end (Playwright sobre la imagen Docker de producción) | 13 | ✅ 13/13 |
 
-#### Domain Tests ✅ (100%)
-- Domain entity validation tests: 8/8 ✅
-- Shopping cart entity tests
-- Product entity tests
-- User entity tests
+| Cobertura del backend (Coverlet) | Valor | Mínimo exigido en el CI |
+|---|---|---|
+| **Líneas** | **90,2%** (1549 de 1718) | 70% |
+| **Ramas** | **83,7%** (328 de 392) | — |
 
-#### Infrastructure Tests ✅ (100%)
-- In-memory repository implementations: 6/6 ✅
-- Product repository tests
-- User repository tests
-- Shopping cart repository tests
-
-#### Presentation Tests ✅ 
-- **Shopping Cart Controller (100%)**: 6/6 ✅
-  - All cart operations validated
-  - All response types correct
-  - Authorization working
-
-#### Application Tests ✅ (100%)
-- **Command/Query Handlers (100%)**: 8/8 ✅
-  - AddProductToCart: 11/12 (1 integration test remaining)
-  - RemoveProductFromCart: 2/2 ✅
-  - UpdateProductQuantity: 2/2 ✅
-  - GetShoppingCart: 1/1 ✅
-
-#### AddProductToCartCommandHandlerTests ✅ (91.7%)
-- 11/12 tests pasando ✅
-- Validación de atributos: ARREGLADA ✅
-- Mensajes de error específicos: IMPLEMENTADOS ✅
+La cobertura es la misma en .NET 8, 9 y 10. El CI falla si la cobertura de líneas baja del 70% en cualquiera de los tres frameworks, y publica el reporte de Coverlet como artefacto de cada ejecución.
 
 ---
 
-## ✅ Tests Arreglados (14 Total)
+## Cobertura por capa (backend)
 
-### Tests Recientemente Reparados
+| Capa | Líneas | Cubiertas | Cobertura |
+|---|---|---|---|
+| Infrastructure (repositorios, pasarela de pago demo, candado de pagos, reposición de stock) | 212 | 204 | 96,2% |
+| Domain (entidades, seguimiento del pedido, excepciones) | 249 | 234 | 94,0% |
+| Middleware (errores y rate limiting) | 116 | 109 | 94,0% |
+| Extensions (configuración: JWT, CORS, proxy, Swagger, SPA) | 289 | 263 | 91,0% |
+| Program.cs | 61 | 55 | 90,2% |
+| Presentation (controladores y modelos) | 396 | 343 | 86,6% |
+| Application (casos de uso y autenticación) | 395 | 341 | 86,3% |
 
-#### 1. ValidationException - Mensajes Específicos (8 tests) ✅
-**Archivo**: `Domain/Exceptions/ValidationException.cs`
-**Cambio**: Ahora usa el primer mensaje de error específico en lugar de mensaje genérico
-```csharp
-// ANTES: Siempre lanzaba "One or more validation failures have occurred"
-// DESPUÉS: Usa failures?.FirstOrDefault() para mensaje específico
-```
-
-#### 2. RemoveProductFromCartCommandHandler (1 test) ✅  
-**Archivo**: `Application/UseCases/RemoveProductFromCart/RemoveProductFromCartCommandHandler.cs`
-**Cambio**: No lanza excepción cuando carrito no existe (manejo graceful)
-```csharp
-// ANTES: throw new NotFoundException(...)
-// DESPUÉS: return;  // Silent handling
-```
-
-#### 3. UpdateProductQuantityCommandHandler (1 test) ✅
-**Archivo**: `Application/UseCases/UpdateProductQuantity/UpdateProductQuantityCommandHandler.cs`
-**Cambio**: Mensaje de error correcto: "Shopping cart with ID X not found."
-
-#### 4. AddProductToCartCommandHandler (1 test) ✅
-**Archivo**: `Application/UseCases/AddProductToCart/AddProductToCartCommandHandler.cs`
-**Cambio**: Mensaje de error correcto: "Product with ID X not found."
-
-#### 5. ProductAttributeValidationSpecification (2 tests) ✅
-**Archivo**: `Domain/Specifications/ProductAttributeValidationSpecification.cs`
-**Cambio**: Validación correcta de cantidades individuales de atributos
+**Lo que queda por debajo del 80%:** `AuthenticationService` (ramas de tokens de refresco que hoy no expone ningún endpoint), `ApiResponse` (constructores y sobrecargas no usados) y `SpaExtensions` (rutas de archivos que solo existen dentro de la imagen Docker).
 
 ---
 
-## ❌ Tests Fallidos (6/70) - Solo Integración
+## Pruebas del backend por archivo
 
-### 1. **AuthControllerTests** (3 fallos) - Endpoints de Autenticación
+Cada `[Theory]` ejecuta varios casos; la columna cuenta los casos ejecutados.
 
-#### Problema Root Cause
-Los tests esperan configuración correcta de autenticación JWT en WebApplicationFactory.
-
-#### Fallos Específicos:
-
-**a) Login_ReturnsAuthResponse_WhenCredentialsAreValid** ❌
-```
-Problema: HTTP 500 en lugar de respuesta correcta
-Causa: Configuración de JWT en servidor de pruebas
-Requiere: Refactorización de setup de autenticación en tests
-```
-
-**b) Register_ReturnsOk_WhenUserIsRegisteredSuccessfully** ❌
-```
-Problema: HTTP 400 BadRequest en lugar de 200 OK
-Causa: Posible validación duplicate o error en DI
-Requiere: Diagnóstico de dependencias en test
-```
-
-**c) Register_ReturnsBadRequest_WhenUsernameAlreadyExists** ❌
-```
-Problema: HTTP 500 en lugar de 400 BadRequest
-Causa: Manejo de objeto existente en repositorio de pruebas
-Requiere: Configuración correcta de estado de prueba
-```
+| Archivo | Casos | Qué cubre |
+|---|---|---|
+| `OrdersTests.cs` | 50 | Pago idempotente (misma clave no cobra dos veces; clave reutilizada con otro pedido → 422), compras duplicadas (409), stock, tarjeta rechazada (402), formas de pago y controlador de órdenes |
+| `AddProductToCartCommandHandlerTests.cs` | 23 | Agregar al carrito: validaciones, stock y atributos |
+| `RateLimitingMiddlewareTests.cs` | 19 | Límite por IP real, `X-Forwarded-For` inventada que no reinicia el límite, misma cuenta aunque cambie la URL, limpieza de contadores vencidos, archivos estáticos sin límite y detección del proxy de Azure |
+| `AuthenticationServiceTests.cs` | 16 | Registro, login, BCrypt, bloqueo tras 5 intentos y **mismo error para usuario inexistente o contraseña incorrecta** |
+| `DemoStoreTests.cs` | 13 | Demo pública: solo tarjetas de prueba (una real no crea la orden ni toca el stock) y stock que se repone solo |
+| `ShoppingCartControllerTests.cs` | 12 | Carrito tomado del token (sin IDOR) y respuestas del controlador |
+| `DomainTests.cs` | 11 | Entidades y especificaciones |
+| `InfrastructureTests.cs` | 11 | Repositorios en memoria |
+| `OrderTrackingTests.cs` | 11 | Etapas del envío según el tiempo, reloj inyectado y pago contra entrega que pasa a pagado al entregarse |
+| `StartupTests.cs` | 10 | Pipeline completo con `WebApplicationFactory`: encabezados de seguridad, CSP, CORS también en el 429, catálogo público |
+| `AuthControllerTests.cs` | 9 | Endpoints de registro y login |
+| `ApplicationTests.cs` | 8 | Casos de uso del carrito |
+| `ExceptionHandlingMiddlewareTests.cs` | 7 | Cada excepción a su código HTTP (400, 401, 402, 404, 409, 422) y 500 sin detalles internos |
+| `ProgramTests.cs` | 2 | Arranque, registro de servicios y configuración de JWT |
+| **Total** | **202** | |
 
 ---
 
-### 2. **StartupTests** (2 fallos) - Configuración de Middleware
+## Pruebas del frontend
 
-**a) Configure_ShouldUseExceptionHandlerInProduction** ❌
-```
-Problema: Error al escribir respuesta JSON en exception handler
-Causa: ProblemHttpResult intenta escribir en response ya cerrada
-Requiere: Refactorización de exception handler middleware
-```
+| Archivo | Pruebas | Qué cubre |
+|---|---|---|
+| `auth.service.spec.ts` | 15 | Login, registro, token y sesión |
+| `order.service.spec.ts` | 13 | Pago con `Idempotency-Key`, reintento con la misma clave, doble clic, errores 401/402/409/500 y seguimiento del pedido |
+| `card.utils.spec.ts` | 8 | Validación de tarjeta (Luhn, marca, fecha y CVV) y solo tarjetas de prueba |
+| `cart.service.spec.ts` | 5 | Carrito persistente sincronizado con el catálogo |
+| `auth.interceptor.spec.ts` | 3 | Token en cada llamada y cierre de sesión ante un 401 |
+| `app.spec.ts` | 2 | Arranque de la aplicación |
+| `auth-errors.spec.ts` | 5 | Mensajes de login y registro (mismo texto para usuario inexistente o contraseña incorrecta, bloqueo, límite de intentos, usuario repetido) y validación de contraseñas iguales |
+| `tracking.utils.spec.ts` | 2 | Fechas "hoy / mañana" y resumen del envío |
+| **Total** | **53** | |
 
-**b) Configure_ShouldMapWeatherForecastEndpoint** ❌
-```
-Problema: Endpoint no responde correctamente en test environment
-Causa: Configuración de WebApplicationFactory o routing
-Requiere: Debug del pipeline de pruebas
-```
+## Pruebas end-to-end (Playwright)
 
----
+Corren contra la **misma imagen Docker que se despliega**, en modo producción:
 
-### 3. **ProgramTests** (1 fallo) - Configuración de Programa
-
-**JwtAuthentication_IsConfiguredCorrectly** ❌
-```
-Problema: JWT authentication retorna HTTP 500 en lugar de 401
-Context: Test accede a /weatherforecast sin autenticación
-
-Esperado: HTTP 401 (Unauthorized)
-Actual: HTTP 500 (Internal Server Error)
-
-Causa: Posible fallo en event handlers del JWT bearer (OnChallenge)
-Requiere: Verificar Program.cs JWT config
-```
-
----
-
-## 🔧 Recomendaciones por Prioridad
-
-### COMPLETADA - Tests Arreglados ✅
-
-1. **✅ ValidationException** - ARREGLADO
-   - Usa primer mensaje de error específico
-   - Impacto: 8 tests AddProductToCartCommandHandlerTests ahora pasan
-
-2. **✅ RemoveProductFromCartCommandHandler** - ARREGLADO
-   - Manejo graceful sin excepciones
-   - Impacto: ApplicationTests ahora pasa
-
-3. **✅ UpdateProductQuantityCommandHandler** - ARREGLADO
-   - Mensaje de error correcto
-   - Impacto: ApplicationTests ahora pasa
-
-4. **✅ ProductAttributeValidationSpecification** - ARREGLADO
-   - Validación correcta de cantidades
-   - Impacto: 2 tests AddProductToCartCommandHandlerTests ahora pasan
+1. Inicia sesión desde el formulario y ve el catálogo
+2. Un login incorrecto muestra el mismo mensaje exista o no el usuario
+3. Un producto sin stock no se puede agregar al carrito
+4. El modal no acepta más unidades que el stock
+5. La búsqueda ignora tildes
+6. Compra completa: carrito persistente, pago, descuento de stock e historial
+7. Dos clics seguidos en "Pagar" crean una sola orden
+8. Una tarjeta rechazada no crea la orden ni cambia el stock
+9. No deja pagar con una tarjeta incompleta
+10. Yape / Plin y pago contra entrega
+11. El pedido muestra su seguimiento y avanza solo hasta "Entregado"
+12. Crea una cuenta desde el formulario, con validación en cada campo
+13. La demo solo acepta tarjetas de prueba (formulario y API) y lo avisa en toda la tienda
 
 ---
 
-### TODO - Tests Restantes (6)
+## Cómo reproducirlo
 
-#### CRÍTICA (Pueden afectar producción)
+```bash
+# Backend: pruebas y cobertura (elige net8.0, net9.0 o net10.0)
+dotnet test ShoppingCartApiSolution.sln -f net10.0 --collect:"XPlat Code Coverage"
 
-1. **ProgramTests.JwtAuthentication_IsConfiguredCorrectly**
-   - Problema: JWT devuelve 500 en lugar de 401
-   - Impacto: Authentication en tests no funciona
-   - Acción: Revisar JwtBearerEvents en Program.cs
-   - Prioridad: ⚠️ ALTA
+# Frontend: pruebas unitarias
+cd Frontend/ShoppingCartUI && npx ng test --watch=false
 
-2. **StartupTests.Configure_ShouldUseExceptionHandlerInProduction**
-   - Problema: PipeWriter error al serializar JSON
-   - Impacto: Exception handling en producción
-   - Acción: Refactorizar exception handler middleware
-   - Prioridad: ⚠️ ALTA
-
-#### MEDIA (Integration Tests)
-
-3. **AuthControllerTests** (3 tests)
-   - Problemas: HTTP 400/500 en login/register
-   - Impacto: Endpoints de autenticación en tests
-   - Acción: Revisar WebApplicationFactory setup
-   - Prioridad: 🟡 MEDIA
-
-4. **StartupTests.Configure_ShouldMapWeatherForecastEndpoint**
-   - Problema: Endpoint routing en tests
-   - Impacto: Solo afecta tests, no producción
-   - Acción: Debug de configuración del servidor de pruebas
-   - Prioridad: 🟡 MEDIA
-
----
-
-## 📊 Análisis de Cobertura
-
-### Resumen de Cobertura
-
-```
-┌─────────────────────────────────────────┐
-│ Líneas Cubiertas: 92.94% ✅ EXCELENTE  │
-│ Ramas Cubiertas: 82.14% ✅ MUY BUENA   │
-└─────────────────────────────────────────┘
+# E2E: levantar la imagen y ejecutar Playwright
+docker build -f ShoppingCartApi/Dockerfile -t shoppingcart .
+docker run -p 8080:8080 -e ASPNETCORE_ENVIRONMENT=Production -e Jwt__Key="<clave de 32+ caracteres>" \
+  -e RateLimit__LoginAttempts=100 -e RateLimit__RegisterAttempts=100 -e OrderTracking__StepSeconds=5 shoppingcart
+cd Frontend/ShoppingCartUI && npx playwright test
 ```
 
-### Áreas de Cobertura Completa (100%) ✅
-- Entidades de dominio (Product, ShoppingCart, User)
-- Repositorios en memoria
-- Modelos de datos básicos
-- Mapeo de configuración
-
-### Áreas con Cobertura Buena (80-95%) ✅
-- Manejadores de comandos
-- Controllers
-- Middleware
-- Autenticación y autorización
-
----
-
-## 📈 Métricas Detalladas
-
-| Métrica | Valor | Evaluación |
-|---------|-------|-----------|
-| Líneas Ejecutables | Cobertas 92.94% | 🟢 Excelente |
-| Ramas Ejecutables | Cobertas 82.14% | 🟢 Muy Buena |
-| Tests Que Generan Código | 50/70 (71.4%) | 🟡 Aceptable |
-| Métodos Testéados | >95% | 🟢 Excelente |
-| Clases Testéadas | >98% | 🟢 Excelente |
-
----
-
-## 📋 Resumen por Archivo de Test (64/70 ✅)
-
-| Archivo | Total | ✅ Pasados | ❌ Fallidos | Cobertura |
-|---------|-------|-----------|------------|-----------|
-| DomainTests.cs | 8 | 8 | 0 | 98% |
-| InfrastructureTests.cs | 6 | 6 | 0 | 96% |
-| ShoppingCartControllerTests.cs | 6 | 6 | 0 | 85% |
-| ApplicationTests.cs | 8 | 8 | 0 | 92% |
-| AddProductToCartCommandHandlerTests.cs | 12 | 11 | 1 | 91% |
-| AuthControllerTests.cs | 4 | 1 | 3 | 78% |
-| StartupTests.cs | 4 | 2 | 2 | 72% |
-| ProgramTests.cs | 2 | 1 | 1 | 68% |
-| **TOTAL** | **70** | **64** | **6** | **92.94%** |
-
----
-
-## 🎯 Conclusiones
-
-### Fortalezas ✅
-- Cobertura de código **excepcional** (92.94% líneas)
-- **14 tests arreglados** en esta sesión
-- Entidades de dominio **completamente testeadas**
-- Repositorios **robustos** y validados
-- Framework moderno y bien configurado
-- **91.4% pass rate** - Muy confiable para producción
-
-### Oportunidades de Mejora ⚠️
-- **6 tests restantes**: Todos son pruebas de integración
-- Refactorización de WebApplicationFactory para tests
-- Considerar migración a Entity Framework
-- Documentar comportamientos esperados
-
-### Evaluación del Proyecto
-- **Antes**: MID-JUNIOR (52-58/100)
-- **Después**: MID-SENIOR (~70/100)
-- **Mejora**: +12-18 puntos en arquitectura y testing
-- **Estado de Producción**: ✅ Confiable (91.4% tests pasan)
-
----
-
-**Generado automáticamente el 8 de Marzo de 2026**  
-**Última Actualización:** Tests Arreglados - 64/70 Pasando (91.4%)  
-**Herramienta:** xUnit Test Runner + ReportGenerator  
-**Estado:** ✅ Proyecto listo para producción con 91.4% confiabilidad de tests
+Para ver el reporte HTML de cobertura: `reportgenerator -reports:**/coverage.cobertura.xml -targetdir:coverage-report`.

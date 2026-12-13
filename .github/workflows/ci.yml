@@ -10,20 +10,57 @@ permissions:
 
 jobs:
   backend:
-    name: Backend (.NET 9)
+    name: Backend (${{ matrix.framework }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [net8.0, net9.0, net10.0]
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: |
+            8.0.x
+            9.0.x
+            10.0.x
+
+      - name: Restaurar y auditar dependencias
+        run: dotnet restore ShoppingCartApiSolution.sln
 
       - name: Compilar
-        run: dotnet build ShoppingCartApiSolution.sln --configuration Release
+        run: dotnet build ShoppingCartApiSolution.sln --configuration Release --no-restore --framework ${{ matrix.framework }}
 
-      - name: Pruebas
-        run: dotnet test ShoppingCartApiSolution.sln --configuration Release --no-build --verbosity normal
+      - name: Pruebas con cobertura (Coverlet)
+        run: dotnet test ShoppingCartApiSolution.sln --configuration Release --no-build --framework ${{ matrix.framework }} --verbosity normal --collect:"XPlat Code Coverage" --results-directory ./coverage
+
+      - name: Resumen de cobertura
+        if: always()
+        run: |
+          f=$(find coverage -name coverage.cobertura.xml | head -1)
+          [ -z "$f" ] && { echo "::error::No se generó el reporte de cobertura"; exit 1; }
+          lr=$(grep -o 'line-rate="[0-9.]*"' "$f" | head -1 | cut -d'"' -f2)
+          br=$(grep -o 'branch-rate="[0-9.]*"' "$f" | head -1 | cut -d'"' -f2)
+          {
+            echo "### Cobertura backend ${{ matrix.framework }} (Coverlet)"
+            echo "| Líneas | Ramas |"
+            echo "|---|---|"
+            awk -v l="$lr" -v b="$br" 'BEGIN{printf "| %.1f%% | %.1f%% |\n", l*100, b*100}'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # Mínimo de cobertura de líneas exigido (igual que JaCoCo en el proyecto Java)
+          min=70
+          pct=$(awk -v l="$lr" 'BEGIN{printf "%d", l*100}')
+          if [ "$pct" -lt "$min" ]; then echo "::error::Cobertura de líneas ${pct}% menor al mínimo de ${min}%"; exit 1; fi
+          echo "Cobertura de líneas ${pct}% (mínimo ${min}%)"
+
+      - name: Publicar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend-${{ matrix.framework }}
+          path: coverage/**/coverage.cobertura.xml
+          if-no-files-found: ignore
 
   frontend:
     name: Frontend (Angular 21)
@@ -46,3 +83,113 @@ jobs:
 
       - name: Compilar (producción)
         run: npx ng build
+
+  e2e:
+    name: E2E (Playwright sobre la imagen Docker)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Construir la imagen
+        run: docker build -f ShoppingCartApi/Dockerfile -t shoppingcart .
+
+      - name: Levantar la app como en producción
+        run: |
+          docker run -d --name app -p 8080:8080 \
+            -e ASPNETCORE_ENVIRONMENT=Production \
+            -e Jwt__Key="$(openssl rand -base64 48)" \
+            -e RateLimit__RegisterAttempts=100 \
+            -e RateLimit__LoginAttempts=100 \
+            -e RateLimit__GeneralLimit=1000 \
+            -e OrderTracking__StepSeconds=5 \
+            shoppingcart
+          for i in $(seq 1 30); do curl -sf http://localhost:8080/health && exit 0; sleep 2; done
+          docker logs app; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Instalar Playwright
+        working-directory: Frontend/ShoppingCartUI
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Pruebas end-to-end
+        working-directory: Frontend/ShoppingCartUI
+        run: npx playwright test
+
+      - name: Publicar reporte de Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: Frontend/ShoppingCartUI/playwright-report
+          if-no-files-found: ignore
+
+  # Despliega en Azure Container Apps solo si todo lo anterior pasó y el push es a main.
+  # Inicia sesión con OIDC (identidad federada): no hay contraseñas guardadas en GitHub.
+  deploy:
+    name: Desplegar en Azure
+    runs-on: ubuntu-latest
+    needs: [backend, frontend, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: produccion
+      url: https://tienda-demo.grayground-6c0fcb6d.eastus.azurecontainerapps.io
+    concurrency:
+      group: despliegue-azure
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+      packages: write
+    env:
+      RESOURCE_GROUP: rg-tienda-demo
+      CONTAINER_APP: tienda-demo
+      APP_URL: https://tienda-demo.grayground-6c0fcb6d.eastus.azurecontainerapps.io
+    steps:
+      - uses: actions/checkout@v4
+
+      # Imagen pública en GitHub Container Registry (gratis para repositorios públicos)
+      - name: Publicar la imagen en GitHub Container Registry
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="${GITHUB_SHA::7}"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker build -f ShoppingCartApi/Dockerfile \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t "$IMAGE:$TAG" -t "$IMAGE:latest" .
+          docker push --all-tags "$IMAGE"
+
+      - name: Iniciar sesión en Azure (OIDC)
+        uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Actualizar la Container App
+        run: |
+          az containerapp update -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+            --image "$IMAGE:$TAG" -o none
+
+      - name: Verificar el despliegue
+        run: |
+          ACTIVA=$(az containerapp show -g "$RESOURCE_GROUP" -n "$CONTAINER_APP" \
+            --query "properties.template.containers[0].image" -o tsv)
+          echo "Imagen activa: $ACTIVA"
+          [[ "$ACTIVA" == "$IMAGE:$TAG" ]] || { echo "::error::La app no quedó con la imagen $IMAGE:$TAG"; exit 1; }
+          # La primera respuesta puede tardar mientras arranca la réplica nueva
+          for i in $(seq 1 20); do
+            if curl -sf --max-time 30 "$APP_URL/health" | grep -q Healthy; then
+              echo "### Desplegado en Azure: $APP_URL (imagen $TAG)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::$APP_URL/health no respondió Healthy"; exit 1

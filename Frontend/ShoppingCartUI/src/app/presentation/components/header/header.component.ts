@@ -2,7 +2,8 @@ import { Component, OnInit, OnDestroy } from '@angular/core';
 
 import { Router } from '@angular/router';
 import { AuthService } from '../../../application/services/auth.service';
-import { ProductService } from '../../../application/services/product.service';
+import { CartService } from '../../../application/services/cart.service';
+import { OrderService } from '../../../application/services/order.service';
 import { AuthState } from '../../../shared/models/auth.model';
 import { CartItem } from '../../../shared/models/product.model';
 import { Subject } from 'rxjs';
@@ -29,7 +30,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   constructor(
     private authService: AuthService,
-    private productService: ProductService,
+    private cartService: CartService,
+    private orderService: OrderService,
     private router: Router
   ) {}
 
@@ -45,7 +47,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
       });
 
     // Suscribirse a cambios del carrito
-    this.productService.cart$
+    this.cartService.cart$
       .pipe(takeUntil(this.destroy$))
       .subscribe(items => {
         this.cartItems = items;
@@ -64,6 +66,9 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   logout(): void {
     this.authService.logout();
+    // El carrito y las órdenes no deben verlos el siguiente usuario
+    this.cartService.clearCart();
+    this.orderService.clearOrders();
     this.router.navigate(['/login']);
     this.showMenu = false;
   }

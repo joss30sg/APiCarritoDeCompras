@@ -1,230 +1,140 @@
-<div class="order-history-container">
-  <!-- HEADER -->
-  <div class="order-history-header">
-    <div class="header-content">
-      <h1>📋 Mis Órdenes</h1>
-      <p class="subtitle">Historial completo de tus compras</p>
+<section class="orders-page">
+  <header class="orders-top">
+    <div>
+      <h1>Mis compras</h1>
+      <p class="subtitle">Historial de tus pedidos</p>
     </div>
-    <button class="btn btn-primary" (click)="backToCart()">
-      <span class="icon">🛒</span> Volver al Carrito
-    </button>
-  </div>
+    <div class="top-links">
+      <button class="link-btn" (click)="goToCart()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h8.9a1 1 0 0 0 1-.8L20 8H6.2"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/></svg>
+        Ir al carrito
+      </button>
+      <button class="link-btn" (click)="goShopping()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+        Seguir comprando
+      </button>
+    </div>
+  </header>
 
-  <!-- ESTADÍSTICAS -->
-  <div class="stats-grid">
-    <div class="stat-card">
-      <div class="stat-icon">📦</div>
-      <div class="stat-content">
-        <p class="stat-label">Total de Órdenes</p>
-        <p class="stat-value">{{ totalOrders }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">💰</div>
-      <div class="stat-content">
-        <p class="stat-label">Total Gastado</p>
-        <p class="stat-value">S/ {{ totalSpent.toFixed(2) }}</p>
-      </div>
-    </div>
-    <div class="stat-card">
-      <div class="stat-icon">✅</div>
-      <div class="stat-content">
-        <p class="stat-label">Órdenes Completadas</p>
-        <p class="stat-value">{{ orders.length }}</p>
-      </div>
-    </div>
-  </div>
-
-  <!-- LISTA DE ÓRDENES VACÍA -->
-  @if (orders.length === 0) {
-    <div class="no-orders">
-      <div class="no-orders-content">
-        <div class="empty-icon">📭</div>
-        <h2>No tienes órdenes aún</h2>
-        <p>Comienza a comprar y tus órdenes aparecerán aquí</p>
-        <button class="btn btn-primary large" (click)="backToCart()">
-          <span class="icon">🛍️</span> Explorar Productos
-        </button>
-      </div>
-    </div>
-  }
-
-  <!-- LISTA DE ÓRDENES -->
-  @if (orders.length > 0) {
-    <div class="orders-list">
-      @for (order of orders; track order) {
-        <div class="order-card">
-          <div class="order-card-header">
-            <div class="order-info">
-              <div class="order-number-section">
-                <p class="order-label">Orden</p>
-                <p class="order-number">{{ order.orderNumber }}</p>
-              </div>
-              <div class="order-date-section">
-                <p class="order-label">Fecha</p>
-                <p class="order-date">{{ order.orderDate }}</p>
-              </div>
-              <div class="order-time-ago">
-                <p class="order-label">Hace</p>
-                <p class="time-ago">{{ getTimeAgo(order.createdAt) }}</p>
-              </div>
-            </div>
-            <div class="order-status">
-              <span [ngClass]="'badge-' + getStatusColor(order.status)">
-                {{ getOrderStatusLabel(order.status) }}
-              </span>
-            </div>
-          </div>
-          <div class="order-items-preview">
-            <div class="items-preview-label">
-              <span>{{ order.items.length }} {{ order.items.length === 1 ? 'Producto' : 'Productos' }}</span>
-            </div>
-            <div class="preview-items">
-              @for (item of order.items.slice(0, 3); track item) {
-                <div class="preview-item">
-                  <img [src]="item.imageUrl" [alt]="item.name" class="preview-image">
-                  <div class="preview-info">
-                    <p class="preview-name">{{ item.name }}</p>
-                    <p class="preview-qty">x{{ item.quantity }}</p>
-                  </div>
-                </div>
-              }
-              @if (order.items.length > 3) {
-                <div class="preview-more">
-                  +{{ order.items.length - 3 }} más
-                </div>
-              }
-            </div>
-          </div>
-          <div class="order-footer">
-            <div class="order-total">
-              <span class="total-label">Total:</span>
-              <span class="total-amount">S/ {{ order.total.toFixed(2) }}</span>
-            </div>
-            <button class="btn btn-secondary" (click)="selectOrder(order)">
-              <span class="icon">👁️</span> Ver Detalles
-            </button>
-          </div>
-        </div>
+  @if (loading) {
+    <div class="stats">
+      @for (i of [1, 2, 3]; track i) {
+        <div class="stat skeleton"></div>
       }
     </div>
-  }
-</div>
-
-<!-- MODAL DE DETALLES DE ORDEN -->
-@if (selectedOrder) {
-  <div class="order-details-overlay">
-    <div class="order-details-modal">
-      <!-- Hero Section -->
-      <div class="details-header">
-        <h2>Detalles de tu Orden</h2>
-        <button class="btn-close" (click)="closeOrderDetails()">✕</button>
+    <div class="skeleton order-skeleton"></div>
+    <div class="skeleton order-skeleton"></div>
+  } @else if (loadError) {
+    <div class="empty" role="alert">
+      <h2>No se pudo cargar tu historial</h2>
+      <p>Revisa tu conexión e inténtalo de nuevo.</p>
+      <button class="btn btn-primary" (click)="load()">Reintentar</button>
+    </div>
+  } @else if (orders.length === 0) {
+    <div class="empty">
+      <svg class="empty-art" viewBox="0 0 120 120" aria-hidden="true">
+        <circle cx="60" cy="60" r="56" class="empty-bg"/>
+        <path d="M38 40h44v44H38zM38 52h44M52 40v12M68 40v12" class="empty-line"/>
+      </svg>
+      <h2>Todavía no tienes compras</h2>
+      <p>Cuando pagues un pedido aparecerá aquí.</p>
+      <button class="btn btn-primary" (click)="goShopping()">Ver productos</button>
+    </div>
+  } @else {
+    <div class="stats">
+      <div class="stat">
+        <span class="stat-label">Órdenes</span>
+        <span class="stat-value">{{ orders.length }}</span>
       </div>
-      <div class="modal-content">
-        <!-- Información de la Orden -->
-        <div class="order-info-section">
-          <h3>Información de la Orden</h3>
-          <div class="info-grid">
-            <div class="info-item">
-              <p class="info-label">Número de Orden</p>
-              <p class="info-value">{{ selectedOrder.orderNumber }}</p>
-            </div>
-            <div class="info-item">
-              <p class="info-label">Fecha</p>
-              <p class="info-value">{{ selectedOrder.orderDate }}</p>
-            </div>
-            <div class="info-item">
-              <p class="info-label">Estado</p>
-              <p class="info-value">
-                <span [ngClass]="'badge-' + getStatusColor(selectedOrder.status)">
-                  {{ getOrderStatusLabel(selectedOrder.status) }}
-                </span>
-              </p>
-            </div>
-          </div>
-        </div>
-        <!-- Lista de Productos -->
-        <div class="items-section">
-          <h3>Productos Comprados</h3>
-          <div class="items-detail-list">
-            @for (item of selectedOrder.items; track item) {
-              <div class="item-detail">
-                <img [src]="item.imageUrl" [alt]="item.name" class="item-detail-image">
-                <div class="item-detail-info">
-                  <h4>{{ item.name }}</h4>
-                  <p class="item-id">ID: {{ item.id }}</p>
-                </div>
-                <div class="item-detail-qty">
-                  <span class="qty-label">Cantidad:</span>
-                  <span class="qty-value">{{ item.quantity }}</span>
-                </div>
-                <div class="item-detail-price">
-                  <span class="price-unit">S/ {{ item.price.toFixed(2) }}</span>
-                  <span class="price-subtotal" title="Subtotal para este producto">S/ {{ item.subtotal.toFixed(2) }}</span>
-                </div>
-              </div>
-            }
-          </div>
-        </div>
-        <!-- Resumen de Precios -->
-        <div class="price-summary">
-          <div class="summary-row">
-            <span>Subtotal:</span>
-            <span>S/ {{ selectedOrder.subtotal.toFixed(2) }}</span>
-          </div>
-          <div class="summary-row">
-            <span>Impuesto (10%):</span>
-            <span>S/ {{ selectedOrder.tax.toFixed(2) }}</span>
-          </div>
-          <div class="summary-row total">
-            <span>Total Pagado:</span>
-            <span>S/ {{ selectedOrder.total.toFixed(2) }}</span>
-          </div>
-        </div>
-        <!-- Información de Entrega -->
-        <div class="shipping-info">
-          <h3>Información de Entrega</h3>
-          <div class="status-timeline">
-            <div class="timeline-item" [class.completed]="selectedOrder.status === 'completed'">
-              <div class="timeline-dot">✓</div>
-              <div class="timeline-content">
-                <p class="timeline-label">Orden Confirmada</p>
-                <p class="timeline-date">{{ selectedOrder.orderDate }}</p>
-              </div>
-            </div>
-            <div class="timeline-item" [class.active]="selectedOrder.status === 'completed'">
-              <div class="timeline-dot">📦</div>
-              <div class="timeline-content">
-                <p class="timeline-label">En Preparación</p>
-                <p class="timeline-date">Próximamente</p>
-              </div>
-            </div>
-            <div class="timeline-item">
-              <div class="timeline-dot">🚚</div>
-              <div class="timeline-content">
-                <p class="timeline-label">En Tránsito</p>
-                <p class="timeline-date">En 2-3 días</p>
-              </div>
-            </div>
-            <div class="timeline-item">
-              <div class="timeline-dot">🏠</div>
-              <div class="timeline-content">
-                <p class="timeline-label">Entregado</p>
-                <p class="timeline-date">Por confirmar</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div class="stat">
+        <span class="stat-label">Productos comprados</span>
+        <span class="stat-value">{{ unitsBought }}</span>
       </div>
-      <!-- Modal Footer -->
-      <div class="modal-footer">
-        <button class="btn btn-secondary" (click)="closeOrderDetails()">
-          <span class="icon">✕</span> Cerrar
-        </button>
-        <button class="btn btn-primary" (click)="backToCart()">
-          <span class="icon">🛒</span> Ir al Carrito
-        </button>
+      <div class="stat">
+        <span class="stat-label">Total gastado</span>
+        <span class="stat-value">S/ {{ totalSpent.toFixed(2) }}</span>
       </div>
     </div>
-  </div>
-}
+
+    <ul class="order-list">
+      @for (order of orders; track order.id) {
+        <li class="order" [class.open]="expandedId === order.id">
+          <button
+            class="order-head"
+            (click)="toggle(order)"
+            [attr.aria-expanded]="expandedId === order.id"
+            [attr.aria-controls]="'detalle-' + order.id">
+            <div class="thumbs">
+              @for (item of order.items.slice(0, 3); track item.id) {
+                <img [src]="item.imageUrl" [alt]="item.name" loading="lazy">
+              }
+              @if (order.items.length > 3) {
+                <span class="more">+{{ order.items.length - 3 }}</span>
+              }
+            </div>
+            <div class="order-meta">
+              <span class="order-number">{{ order.orderNumber }}</span>
+              <span class="order-date">{{ order.orderDate }}</span>
+              <span class="ship-line" [attr.data-status]="order.status">{{ trackingSummary(order) }}</span>
+            </div>
+            @if (order.paymentStatus === 'pending') {
+              <span class="status pending">Pago contra entrega</span>
+            } @else {
+              <span class="status">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5L20 7"/></svg>
+                Pagada
+              </span>
+            }
+            <span class="order-total">S/ {{ order.total.toFixed(2) }}</span>
+            <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </button>
+
+          @if (expandedId === order.id) {
+            <div class="order-detail" [id]="'detalle-' + order.id">
+              <ol class="timeline" aria-label="Seguimiento del pedido">
+                @for (step of order.steps; track step.status) {
+                  <li class="step" [class.done]="step.completed" [class.current]="step.status === order.status"
+                      [attr.aria-current]="step.status === order.status ? 'step' : null">
+                    <span class="dot" aria-hidden="true">
+                      @switch (step.status) {
+                        @case ('confirmed') { <svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg> }
+                        @case ('preparing') { <svg viewBox="0 0 24 24"><path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/></svg> }
+                        @case ('shipped') { <svg viewBox="0 0 24 24"><path d="M3 6h11v9H3zM14 9h4l3 3v3h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="17" cy="17.5" r="1.6"/></svg> }
+                        @case ('delivered') { <svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7M5 10v10h14V10M10 20v-5h4v5"/></svg> }
+                      }
+                    </span>
+                    <span class="step-label">{{ statusLabels[step.status] }}</span>
+                    <span class="step-time">{{ step.completed ? '' : 'aprox. ' }}{{ friendlyTime(step.at) }}</span>
+                  </li>
+                }
+              </ol>
+              @if (order.status !== 'delivered') {
+                <p class="eta">Llegada estimada: <strong>{{ friendlyTime(order.estimatedDelivery) }}</strong>. Esta página se actualiza sola.</p>
+              }
+
+              <ul class="lines">
+                @for (item of order.items; track item.id) {
+                  <li>
+                    <img [src]="item.imageUrl" [alt]="item.name" loading="lazy">
+                    <div class="line-info">
+                      <span class="line-name">{{ item.name }}</span>
+                      <span class="line-unit">S/ {{ item.price.toFixed(2) }} × {{ item.quantity }}</span>
+                    </div>
+                    <span class="line-total">S/ {{ item.subtotal.toFixed(2) }}</span>
+                  </li>
+                }
+              </ul>
+              <dl class="totals">
+                <div><dt>Subtotal</dt><dd>S/ {{ order.subtotal.toFixed(2) }}</dd></div>
+                <div><dt>Envío</dt><dd class="free">Gratis</dd></div>
+                <div><dt>Impuesto (10%)</dt><dd>S/ {{ order.tax.toFixed(2) }}</dd></div>
+                <div class="grand"><dt>{{ order.paymentStatus === 'pending' ? 'Total a pagar' : 'Total pagado' }}</dt><dd>S/ {{ order.total.toFixed(2) }}</dd></div>
+              </dl>
+              <p class="paid-with">Forma de pago: <strong>{{ paymentLabel(order) }}</strong></p>
+            </div>
+          }
+        </li>
+      }
+    </ul>
+  }
+</section>

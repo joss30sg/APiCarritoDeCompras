@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { AuthService } from './auth.service';
+import { environment } from '../../../environments/environment';
 import { JwtTokenService } from '../../infrastructure/interceptors/jwt-token.service';
 import { LoginRequest, RegisterRequest } from '../../shared/models/auth.model';
 
@@ -60,7 +61,7 @@ describe('AuthService', () => {
       });
 
       // HTTP call efectivo
-      const req = httpMock.expectOne('http://localhost:5276/api/v1/auth/login');
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(credentials);
       req.flush(mockResponse);
@@ -81,7 +82,7 @@ describe('AuthService', () => {
         }
       );
 
-      const req = httpMock.expectOne('http://localhost:5276/api/v1/auth/login');
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/login`);
       req.flush({ message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
     });
   });
@@ -109,7 +110,7 @@ describe('AuthService', () => {
       });
 
       // HTTP call efectivo
-      const req = httpMock.expectOne('http://localhost:5276/api/v1/auth/register');
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/register`);
       expect(req.request.method).toBe('POST');
       expect(req.request.body).toEqual(newUser);
       req.flush(mockResponse);
@@ -130,7 +131,7 @@ describe('AuthService', () => {
         }
       );
 
-      const req = httpMock.expectOne('http://localhost:5276/api/v1/auth/register');
+      const req = httpMock.expectOne(`${environment.apiUrl}/auth/register`);
       req.flush({ message: 'Username already exists' }, { status: 400, statusText: 'Bad Request' });
     });
   });
